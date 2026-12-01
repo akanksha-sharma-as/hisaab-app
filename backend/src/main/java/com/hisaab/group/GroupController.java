@@ -61,7 +61,7 @@ public class GroupController {
     @PostMapping("/api/groups/{groupId}/members")
     public GroupDetail addMember(@AuthenticationPrincipal Long userId, @PathVariable Long groupId,
                                  @Valid @RequestBody AddMemberRequest request) {
-        return groupService.addMember(groupId, userId, request.name());
+        return groupService.addMember(groupId, userId, request);
     }
 
     @DeleteMapping("/api/groups/{groupId}/members/{memberId}")

@@ -5,6 +5,7 @@ import com.hisaab.auth.AuthDtos.LoginRequest;
 import com.hisaab.auth.AuthDtos.RegisterRequest;
 import com.hisaab.auth.AuthDtos.UserView;
 import com.hisaab.common.ApiException;
+import com.hisaab.group.GroupService;
 import com.hisaab.security.JwtService;
 import com.hisaab.user.User;
 import com.hisaab.user.UserRepository;
@@ -23,14 +24,16 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final LoginGuard loginGuard;
+    private final GroupService groupService;
     private final Clock clock;
 
     public AuthService(UserRepository users, PasswordEncoder passwordEncoder, JwtService jwtService,
-                       LoginGuard loginGuard, Clock clock) {
+                       LoginGuard loginGuard, GroupService groupService, Clock clock) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.loginGuard = loginGuard;
+        this.groupService = groupService;
         this.clock = clock;
     }
 
@@ -43,6 +46,8 @@ public class AuthService {
         }
         User user = users.save(new User(request.name().trim(), email,
                 passwordEncoder.encode(request.password()), clock.instant()));
+        // Friends may have added this email to their groups before the account existed.
+        groupService.linkWaitingSpots(user.getId(), email);
         return respond(user);
     }
 

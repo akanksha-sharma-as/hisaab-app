@@ -21,14 +21,18 @@ public final class GroupDtos {
     public record UpdateGroupRequest(@NotBlank @Size(max = 60) String name, String currency) {
     }
 
-    public record AddMemberRequest(@NotBlank @Size(max = 40) String name) {
+    /** email and phone are optional. */
+    public record AddMemberRequest(@NotBlank @Size(max = 40) String name,
+                                   @Size(max = 254) String email,
+                                   @Size(max = 20) String phone) {
     }
 
     /** memberId: the name in the group that is you, or null to be added as a new member. */
     public record JoinRequest(Long memberId) {
     }
 
-    public record MemberView(Long id, String name, boolean joined, boolean me) {
+    /** invitedEmail: waiting for this email to sign up. phone: for the WhatsApp invite button. */
+    public record MemberView(Long id, String name, boolean joined, boolean me, String invitedEmail, String phone) {
     }
 
     /** splits maps member id to that member's share. A payment has one split: the person paid. */

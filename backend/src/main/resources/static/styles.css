@@ -68,3 +68,4 @@ h2{font-size:24px;margin:0 0 14px}h3{font:600 14px Inter;color:var(--mute);margi
 .auth{padding:8px max(5vw,16px) 40px}
 .auth form{max-width:420px}
 .link{background:none;border:0;color:var(--gd);font:600 15px Inter;cursor:pointer;padding:10px 0;min-height:44px}
+.rowbtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:none;max-width:52%}

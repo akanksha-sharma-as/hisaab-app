@@ -161,6 +161,47 @@ class GroupFlowTest {
         assertThat(joined.get("members").get(1).get("name").asText()).isEqualTo("Akanksha 2");
     }
 
+    @Test
+    void addingByEmailLinksExistingAndFutureAccounts() throws Exception {
+        String ak = register("Akanksha", "ak@example.com");
+        String rahul = register("Rahul", "rahul@example.com");
+        JsonNode group = body(call(ak, post("/api/groups"), "{\"name\":\"Flat\"}").andExpect(status().isCreated()));
+        long groupId = group.get("id").asLong();
+        String code = group.get("inviteCode").asText();
+
+        // Rahul already has an account: adding his email puts the group on his home screen at once.
+        call(ak, post("/api/groups/" + groupId + "/members"),
+                "{\"name\":\"Rahul\",\"email\":\" Rahul@Example.com \"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.members[1].joined").value(true));
+        call(rahul, get("/api/groups"), null).andExpect(jsonPath("$[0].name").value("Flat"));
+
+        // Priya has no account yet; her spot waits for her email. Her phone is kept for the WhatsApp invite.
+        call(ak, post("/api/groups/" + groupId + "/members"),
+                "{\"name\":\"Priya\",\"email\":\"priya@example.com\",\"phone\":\"98765 43210\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.members[2].joined").value(false))
+                .andExpect(jsonPath("$.members[2].invitedEmail").value("priya@example.com"))
+                .andExpect(jsonPath("$.members[2].phone").value("919876543210"));
+        call(ak, post("/api/groups/" + groupId + "/members"), "{\"name\":\"P2\",\"email\":\"priya@example.com\"}")
+                .andExpect(jsonPath("$.code").value("EMAIL_IN_GROUP"));
+        call(ak, post("/api/groups/" + groupId + "/members"), "{\"name\":\"P3\",\"phone\":\"123\"}")
+                .andExpect(jsonPath("$.code").value("BAD_PHONE"));
+
+        // Someone else can't take Priya's reserved spot through the invite link.
+        String stranger = register("Stranger", "s@example.com");
+        call(stranger, get("/api/invites/" + code), null).andExpect(jsonPath("$.openSpots.length()").value(0));
+        JsonNode now = body(call(ak, get("/api/groups/" + groupId), null));
+        long priyaSpot = now.get("members").get(2).get("id").asLong();
+        call(stranger, post("/api/invites/" + code + "/join"), "{\"memberId\":" + priyaSpot + "}")
+                .andExpect(jsonPath("$.code").value("SPOT_TAKEN"));
+
+        // When Priya signs up with that email, the group is already hers.
+        String priya = register("Priya S", "priya@example.com");
+        JsonNode mine = body(call(priya, get("/api/groups/" + groupId), null).andExpect(status().isOk()));
+        assertThat(mine.get("myMemberId").asLong()).isEqualTo(priyaSpot);
+    }
+
     private long findExpense(JsonNode group, String description) {
         for (JsonNode e : group.get("expenses")) {
             if (e.get("description").asText().equals(description)) {

@@ -7,6 +7,7 @@ import com.hisaab.expense.Expense;
 import com.hisaab.expense.ExpenseKind;
 import com.hisaab.expense.ExpenseRepository;
 import com.hisaab.expense.ExpenseSplitRepository;
+import com.hisaab.group.GroupDtos.AddMemberRequest;
 import com.hisaab.group.GroupDtos.CreateGroupRequest;
 import com.hisaab.group.GroupDtos.ExpenseView;
 import com.hisaab.group.GroupDtos.GroupDetail;
@@ -28,7 +29,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 @Service
 public class GroupService {
@@ -37,6 +40,7 @@ public class GroupService {
     private static final int MAX_MEMBERS = 50;
     private static final String CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
 
     private final ExpenseGroupRepository groups;
     private final GroupMemberRepository members;
@@ -122,22 +126,56 @@ public class GroupService {
         groups.delete(group);
     }
 
+    /**
+     * Adds a friend by name, with an optional email and phone.
+     * With an email: if that person already has an account they are linked at once (the group shows up for them);
+     * otherwise the spot waits and is linked when they sign up with that email.
+     * The phone is only kept for the WhatsApp invite button.
+     */
     @Transactional
-    public GroupDetail addMember(Long groupId, Long userId, String rawName) {
+    public GroupDetail addMember(Long groupId, Long userId, AddMemberRequest request) {
         requireMember(groupId, userId);
         List<GroupMember> all = members.findByGroupIdOrderByIdAsc(groupId);
         if (all.size() >= MAX_MEMBERS) {
             throw ApiException.badRequest("GROUP_FULL", "A group can have at most " + MAX_MEMBERS + " members.");
         }
-        String name = cut(rawName);
+        String name = cut(request.name());
         if (name.isEmpty()) {
             throw ApiException.badRequest("NAME_REQUIRED", "Enter a name.");
         }
         if (nameTaken(all, name)) {
             throw ApiException.badRequest("NAME_TAKEN", "That name is already in the group.");
         }
-        members.save(new GroupMember(groupId, name, null, clock.instant()));
+        String email = normalizeEmail(request.email());
+        GroupMember member = new GroupMember(groupId, name, null, clock.instant());
+        member.setPhone(normalizePhone(request.phone()));
+        if (email != null) {
+            if (all.stream().anyMatch(m -> email.equalsIgnoreCase(m.getInviteEmail()))) {
+                throw ApiException.badRequest("EMAIL_IN_GROUP", "Someone with that email is already in the group.");
+            }
+            Optional<User> existing = users.findByEmail(email);
+            if (existing.isPresent()) {
+                Long friendId = existing.get().getId();
+                if (all.stream().anyMatch(m -> friendId.equals(m.getUserId()))) {
+                    throw ApiException.badRequest("ALREADY_IN_GROUP", "That person is already in the group.");
+                }
+                member.setUserId(friendId);
+            }
+            member.setInviteEmail(email);
+        }
+        members.save(member);
         return buildDetail(groups.findById(groupId).orElseThrow(), userId);
+    }
+
+    /** Called right after sign-up: gives the new account every spot that was waiting for its email. */
+    @Transactional
+    public void linkWaitingSpots(Long userId, String email) {
+        for (GroupMember spot : members.findByInviteEmailAndUserIdIsNull(email)) {
+            if (members.findByGroupIdAndUserId(spot.getGroupId(), userId).isEmpty()) {
+                spot.setUserId(userId);
+                members.flush();
+            }
+        }
     }
 
     /** Only a member who hasn't joined and isn't part of any expense can be removed, so balances never break. */
@@ -168,10 +206,11 @@ public class GroupService {
     @Transactional(readOnly = true)
     public InvitePreview invitePreview(String code, Long userId) {
         ExpenseGroup group = byInvite(code);
+        String myEmail = users.findById(userId).orElseThrow().getEmail();
         boolean already = members.findByGroupIdAndUserId(group.getId(), userId).isPresent();
         List<MemberView> open = members.findByGroupIdOrderByIdAsc(group.getId()).stream()
-                .filter(m -> m.getUserId() == null)
-                .map(m -> new MemberView(m.getId(), m.getDisplayName(), false, false))
+                .filter(m -> m.getUserId() == null && !m.isReservedForSomeoneElse(myEmail))
+                .map(m -> new MemberView(m.getId(), m.getDisplayName(), false, false, null, null))
                 .toList();
         return new InvitePreview(group.getId(), group.getName(), already, open);
     }
@@ -184,8 +223,10 @@ public class GroupService {
         }
         List<GroupMember> all = members.findByGroupIdOrderByIdAsc(group.getId());
         if (memberId != null) {
+            String myEmail = users.findById(userId).orElseThrow().getEmail();
             GroupMember spot = all.stream()
-                    .filter(m -> m.getId().equals(memberId) && m.getUserId() == null)
+                    .filter(m -> m.getId().equals(memberId) && m.getUserId() == null
+                            && !m.isReservedForSomeoneElse(myEmail))
                     .findFirst()
                     .orElseThrow(() -> ApiException.badRequest("SPOT_TAKEN",
                             "Someone already joined as that name. Pick another or join as yourself."));
@@ -216,7 +257,8 @@ public class GroupService {
         Long myId = all.stream().filter(m -> userId.equals(m.getUserId())).map(GroupMember::getId).findFirst().orElse(null);
 
         List<MemberView> memberViews = all.stream()
-                .map(m -> new MemberView(m.getId(), m.getDisplayName(), m.getUserId() != null, m.getId().equals(myId)))
+                .map(m -> new MemberView(m.getId(), m.getDisplayName(), m.getUserId() != null, m.getId().equals(myId),
+                        m.getUserId() == null ? m.getInviteEmail() : null, m.getUserId() == null ? m.getPhone() : null))
                 .toList();
         List<ExpenseView> expenseViews = list.stream()
                 .map(e -> new ExpenseView(e.getId(), e.getKind().name(), e.getDescription(), e.getAmountPaise(),
@@ -262,6 +304,35 @@ public class GroupService {
             throw ApiException.badRequest("BAD_CURRENCY", "Pick one of: " + String.join(", ", CURRENCIES.stream().sorted().toList()));
         }
         return code;
+    }
+
+    private static String normalizeEmail(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String email = raw.trim().toLowerCase(Locale.ROOT);
+        if (!EMAIL.matcher(email).matches()) {
+            throw ApiException.badRequest("BAD_EMAIL", "That email doesn't look right.");
+        }
+        return email;
+    }
+
+    /** Keeps digits only. A 10-digit number is treated as Indian (+91). Result is like 919876543210. */
+    static String normalizePhone(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String digits = raw.replaceAll("\\D", "");
+        if (digits.length() == 11 && digits.startsWith("0")) {
+            digits = digits.substring(1);
+        }
+        if (digits.length() == 10) {
+            digits = "91" + digits;
+        }
+        if (digits.length() < 11 || digits.length() > 15) {
+            throw ApiException.badRequest("BAD_PHONE", "Enter a 10-digit mobile number, or include the country code.");
+        }
+        return digits;
     }
 
     private static boolean nameTaken(List<GroupMember> all, String name) {

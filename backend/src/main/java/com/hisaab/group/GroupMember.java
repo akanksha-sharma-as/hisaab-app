@@ -27,6 +27,14 @@ public class GroupMember {
     @Column(name = "user_id")
     private Long userId;
 
+    /** Set when added by email: links to whoever signs up with this email. */
+    @Column(name = "invite_email", length = 254)
+    private String inviteEmail;
+
+    /** Only for sending a WhatsApp invite. */
+    @Column(length = 15)
+    private String phone;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -59,5 +67,26 @@ public class GroupMember {
 
     public void setUserId(Long userId) {
         this.userId = userId;
+    }
+
+    public String getInviteEmail() {
+        return inviteEmail;
+    }
+
+    public void setInviteEmail(String inviteEmail) {
+        this.inviteEmail = inviteEmail;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
+    }
+
+    /** A spot reserved for an email can only be taken by the account with that email. */
+    public boolean isReservedForSomeoneElse(String email) {
+        return inviteEmail != null && !inviteEmail.equalsIgnoreCase(email);
     }
 }
