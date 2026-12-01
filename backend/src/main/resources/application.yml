@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: hisaab-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/hisaab}
+    username: ${DB_USERNAME:hisaab}
+    password: ${DB_PASSWORD:hisaab}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+server:
+  port: ${PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+hisaab:
+  jwt:
+    # Must be at least 32 characters. Always set JWT_SECRET on Render.
+    secret: ${JWT_SECRET:dev-only-secret-change-me-dev-only-secret}
+    ttl: ${JWT_TTL:P60D}
+  login:
+    # Wrong passwords allowed before an email is locked for a while.
+    max-failures: 5
+    lock-duration: PT15M

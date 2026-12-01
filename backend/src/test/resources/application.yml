@@ -1,0 +1,19 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:hisaab;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+hisaab:
+  jwt:
+    secret: test-secret-test-secret-test-secret-123
+    ttl: P30D
+  login:
+    max-failures: 5
+    lock-duration: PT15M
