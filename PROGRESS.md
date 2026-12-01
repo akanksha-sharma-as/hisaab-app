@@ -8,6 +8,13 @@
 - GitHub Actions CI builds and runs the tests on every push
 - Web app checked in a real browser against a stand-in API (all flows worked, no errors)
 
+## Done (1 Dec 2026, later)
+
+- Add a friend by email: linked at once if they already have an account, or when they sign up with that email.
+  A spot reserved for an email can't be taken by anyone else through the invite link.
+- Optional phone number per friend: a "WhatsApp" button opens a chat with them with the invite link typed.
+  (Phone is never used for login, so no SMS costs.)
+
 ## Not checked yet
 
 - The Java code was written in a workspace that could not download libraries, so **the first compile is in GitHub Actions**. Check the Actions tab after each push.
