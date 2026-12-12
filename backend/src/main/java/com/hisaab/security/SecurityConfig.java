@@ -25,10 +25,14 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .headers(h -> h.contentSecurityPolicy(csp -> csp.policyDirectives(
-                        "default-src 'self'; img-src 'self' data:; style-src 'self' https://fonts.googleapis.com; "
+                        "default-src 'self'; img-src 'self' data: https://*.googleusercontent.com; "
+                                + "script-src 'self' https://accounts.google.com/gsi/client; "
+                                + "style-src 'self' https://fonts.googleapis.com https://accounts.google.com/gsi/style; "
+                                + "frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/; "
                                 + "font-src https://fonts.gstatic.com; frame-ancestors 'none'")))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/status", "/api/auth/register", "/api/auth/login",
+                                "/api/auth/google", "/api/auth/config",
                                 "/actuator/health").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         // Everything else is the web app's static files.

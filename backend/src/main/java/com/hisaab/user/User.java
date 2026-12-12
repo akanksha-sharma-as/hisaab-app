@@ -23,9 +23,13 @@ public class User {
     @Column(nullable = false, unique = true, length = 254)
     private String email;
 
-    /** BCrypt hash, never the password itself. */
-    @Column(name = "password_hash", nullable = false, length = 100)
+    /** BCrypt hash, never the password itself. Empty for accounts that only use Google sign-in. */
+    @Column(name = "password_hash", length = 100)
     private String passwordHash;
+
+    /** Google's stable id for this person ("sub"), set once they sign in with Google. */
+    @Column(name = "google_sub", unique = true)
+    private String googleSub;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -39,6 +43,21 @@ public class User {
         this.email = email;
         this.passwordHash = passwordHash;
         this.createdAt = createdAt;
+    }
+
+    public static User fromGoogle(String name, String email, String googleSub, Instant createdAt) {
+        User user = new User(name, email, null, createdAt);
+        user.googleSub = googleSub;
+        return user;
+    }
+
+    public void linkGoogle(String googleSub) {
+        this.googleSub = googleSub;
+        this.passwordHash = null;
+    }
+
+    public String getGoogleSub() {
+        return googleSub;
     }
 
     public Long getId() {

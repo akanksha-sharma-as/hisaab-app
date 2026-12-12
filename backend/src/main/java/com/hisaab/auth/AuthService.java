@@ -1,5 +1,6 @@
 package com.hisaab.auth;
 
+import com.hisaab.auth.AuthDtos.AuthConfig;
 import com.hisaab.auth.AuthDtos.AuthResponse;
 import com.hisaab.auth.AuthDtos.LoginRequest;
 import com.hisaab.auth.AuthDtos.RegisterRequest;
@@ -26,15 +27,18 @@ public class AuthService {
     private final LoginGuard loginGuard;
     private final GroupService groupService;
     private final Clock clock;
+    private final GoogleTokenVerifier googleVerifier;
 
     public AuthService(UserRepository users, PasswordEncoder passwordEncoder, JwtService jwtService,
-                       LoginGuard loginGuard, GroupService groupService, Clock clock) {
+                       LoginGuard loginGuard, GroupService groupService, Clock clock,
+                       GoogleTokenVerifier googleVerifier) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.loginGuard = loginGuard;
         this.groupService = groupService;
         this.clock = clock;
+        this.googleVerifier = googleVerifier;
     }
 
     @Transactional
@@ -58,6 +62,7 @@ public class AuthService {
                     "Too many wrong passwords. Try again in 15 minutes.");
         }
         User user = users.findByEmail(email)
+                .filter(u -> u.getPasswordHash() != null)
                 .filter(u -> passwordEncoder.matches(request.password(), u.getPasswordHash()))
                 .orElse(null);
         if (user == null) {
@@ -66,6 +71,39 @@ public class AuthService {
         }
         loginGuard.recordSuccess(email);
         return respond(user);
+    }
+
+    /**
+     * Sign in with Google. The same person always gets the same account:
+     * first by Google's id, then by their (Google-verified) email, otherwise a new account.
+     */
+    @Transactional
+    public AuthResponse loginWithGoogle(String credential) {
+        GoogleTokenVerifier.GoogleUser google = googleVerifier.verify(credential);
+        String email = normalize(google.email());
+        User user = users.findByGoogleSub(google.sub()).orElse(null);
+        if (user == null) {
+            user = users.findByEmail(email).orElse(null);
+            if (user != null) {
+                // Email sign-up doesn't prove someone owns the email, but Google does.
+                // So the Google user takes over this account, and its old password stops working.
+                user.linkGoogle(google.sub());
+            } else {
+                String name = google.name() == null || google.name().isBlank()
+                        ? email.substring(0, email.indexOf('@')) : google.name().trim();
+                if (name.length() > 60) {
+                    name = name.substring(0, 60);
+                }
+                user = users.save(User.fromGoogle(name, email, google.sub(), clock.instant()));
+            }
+        }
+        // Friends may have added this email to their groups before the account existed.
+        groupService.linkWaitingSpots(user.getId(), user.getEmail());
+        return respond(user);
+    }
+
+    public AuthConfig config() {
+        return new AuthConfig(googleVerifier.clientId());
     }
 
     public UserView me(Long userId) {

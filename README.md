@@ -8,7 +8,7 @@ Split bills with friends. No ads, no fees. A small Splitwise-style app for our f
 
 ## Features
 
-- Email + password accounts (passwords stored as BCrypt hashes; 5 wrong tries lock that email for 15 min)
+- Sign in with Google (when `GOOGLE_CLIENT_ID` is set), or email + password accounts (passwords stored as BCrypt hashes; 5 wrong tries lock that email for 15 min)
 - Groups with an invite link (share on WhatsApp); friends claim their name when they join
 - Expenses split equally or by exact amounts; edit and delete
 - Live balances and the simplest way to settle up; record UPI/cash payments
@@ -49,7 +49,8 @@ See `PROGRESS.md` → "Deploy steps".
 
 | Method | Path | What |
 |---|---|---|
-| POST | /auth/register, /auth/login | get a token |
+| POST | /auth/register, /auth/login, /auth/google | get a token |
+| GET | /auth/config | is Google sign-in on (its client id) |
 | GET | /me | who am I |
 | GET, POST | /groups | my groups / make a group |
 | GET, PATCH, DELETE | /groups/{id} | group detail (members, expenses, balances, settlements) |

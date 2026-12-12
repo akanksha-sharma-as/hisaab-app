@@ -1,6 +1,8 @@
 package com.hisaab.auth;
 
+import com.hisaab.auth.AuthDtos.AuthConfig;
 import com.hisaab.auth.AuthDtos.AuthResponse;
+import com.hisaab.auth.AuthDtos.GoogleLoginRequest;
 import com.hisaab.auth.AuthDtos.LoginRequest;
 import com.hisaab.auth.AuthDtos.RegisterRequest;
 import com.hisaab.auth.AuthDtos.UserView;
@@ -31,6 +33,16 @@ public class AuthController {
     @PostMapping("/api/auth/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
+    }
+
+    @PostMapping("/api/auth/google")
+    public AuthResponse google(@Valid @RequestBody GoogleLoginRequest request) {
+        return authService.loginWithGoogle(request.credential());
+    }
+
+    @GetMapping("/api/auth/config")
+    public AuthConfig config() {
+        return authService.config();
     }
 
     @GetMapping("/api/me")

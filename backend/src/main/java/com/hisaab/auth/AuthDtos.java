@@ -18,6 +18,14 @@ public final class AuthDtos {
     public record LoginRequest(@NotBlank String email, @NotBlank String password) {
     }
 
+    /** The ID token ("credential") that Google's sign-in button gives the web app. */
+    public record GoogleLoginRequest(@NotBlank @Size(max = 4096) String credential) {
+    }
+
+    /** Tells the web app whether to show the Google button. */
+    public record AuthConfig(String googleClientId) {
+    }
+
     public record UserView(Long id, String name, String email) {
     }
 

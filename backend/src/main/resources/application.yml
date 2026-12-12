@@ -30,3 +30,6 @@ hisaab:
     # Wrong passwords allowed before an email is locked for a while.
     max-failures: 5
     lock-duration: PT15M
+  google:
+    # OAuth client id from Google Cloud (Web application). Leave unset to hide the Google button.
+    client-id: ${GOOGLE_CLIENT_ID:}

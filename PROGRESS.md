@@ -15,6 +15,16 @@
 - Optional phone number per friend: a "WhatsApp" button opens a chat with them with the invite link typed.
   (Phone is never used for login, so no SMS costs.)
 
+## Done (13 Dec 2026)
+
+- **Sign in with Google.** Friends tap "Continue with Google" instead of making a password.
+  - The server checks Google's signature, that the token is for our client id, and that the email is verified.
+  - Same person = same account: matched by Google's id, then by email. Spots reserved for that email get linked.
+  - If someone had made an email+password account with that email, the Google user takes it over and the old
+    password stops working (email sign-up never proved who owns the email; Google does).
+  - The button only shows when `GOOGLE_CLIENT_ID` is set on the server. Email + password still works.
+- Phone-number login is **not** added: it needs an SMS service that charges per message.
+
 ## Not checked yet
 
 - The Java code was written in a workspace that could not download libraries, so **the first compile is in GitHub Actions**. Check the Actions tab after each push.
@@ -29,8 +39,26 @@
    - Language: **Docker**, Root directory: **backend**, Plan: **Free**
    - Environment variables: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, and `JWT_SECRET`
      (a random string of 40+ characters; never reuse BookDhara's).
+   - Optional: `GOOGLE_CLIENT_ID` for Sign in with Google (see below).
 3. Open `https://<your-service>.onrender.com/api/status` → should show `"status":"UP"`. Then open the main URL.
 4. On phones: Android Chrome → menu → **Install app** / **Add to Home screen**. iPhone Safari → Share → **Add to Home Screen**.
+
+### Sign in with Google setup (free)
+
+Do this after Render gives you the app's address (`https://<your-service>.onrender.com`).
+
+1. Go to console.cloud.google.com, signed in with the Hisaab email. Create a project called Hisaab.
+2. **Google Auth Platform → Branding** (older screens call it "OAuth consent screen"): app name Hisaab,
+   your support email, audience **External**. Only the basic scopes are used (email, profile), so no review should be needed.
+3. **Audience:** press **Publish app** so any Gmail can sign in. While it says "Testing", only the test users you list can.
+4. **Clients → Create client → Web application.** Under **Authorized JavaScript origins** add
+   `https://<your-service>.onrender.com` (and `http://localhost:8080` plus `http://localhost` for local runs).
+   No redirect URI is needed.
+5. Copy the **Client ID** (ends in `.apps.googleusercontent.com`) into Render as `GOOGLE_CLIENT_ID`. It isn't a secret.
+6. Reload the app. The login screen now shows "Continue with Google".
+
+Google's menu names change from time to time; if a step looks different, look for "OAuth client ID".
+If a friend opens the invite inside an app's built-in browser and Google refuses, they can open the link in Chrome or Safari.
 
 ### Free-plan notes
 

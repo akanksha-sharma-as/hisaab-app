@@ -19,6 +19,7 @@
   let invite = null;      // preview of an invite link
   let tab = 'exp';
   let authMode = 'login';
+  let googleId = null;    // set when the server has Google sign-in switched on
   let note = '';
   let busyTimer = null;
 
@@ -85,6 +86,30 @@
     closeSheet(); render();
   }
 
+  // ---------- Sign in with Google ----------
+  async function loadGoogle() {
+    try { googleId = (await (await fetch('/api/auth/config')).json()).googleClientId || null; } catch (e) { googleId = null; }
+    if (!googleId) return;
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+    s.onload = () => {
+      google.accounts.id.initialize({ client_id: googleId, callback: onGoogle });
+      if (!token) render();
+    };
+    document.head.appendChild(s);
+  }
+  function drawGoogle() {
+    const el = document.getElementById('gbtn');
+    if (!el || !window.google?.accounts?.id) return;
+    google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', width: Math.min(el.clientWidth || 320, 400) });
+  }
+  async function onGoogle(resp) {
+    try {
+      saveLogin(await api('/api/auth/google', { method: 'POST', body: { credential: resp.credential } }));
+      load();
+    } catch (e) { note = e.message; render(); }
+  }
+
   // ---------- routing ----------
   function route() {
     const h = location.hash.slice(1);
@@ -116,7 +141,7 @@
   // ---------- rendering ----------
   function render() {
     const r = route();
-    if (!token) { top.innerHTML = '<span class="logo"><i>₹</i>Hisaab</span>'; app.innerHTML = authView(r); return; }
+    if (!token) { top.innerHTML = '<span class="logo"><i>₹</i>Hisaab</span>'; app.innerHTML = authView(r); drawGoogle(); return; }
     if (r.name === 'group') {
       top.innerHTML = `<button class="back" data-a="home" aria-label="Back to groups">‹</button><span class="ttl">${esc(group?.name || 'Group')}</span>${group ? '<button class="btn ghost sm" data-a="settings">Edit</button>' : ''}`;
       app.innerHTML = groupView();
@@ -130,7 +155,7 @@
     const joining = r.name === 'join';
     const reg = authMode === 'register';
     return `<section class="hero"><h1>${joining ? 'You’re invited to a group.' : 'Split bills with your friends.'}</h1><p>${joining ? 'Log in or make an account to join it.' : 'No ads, no limits. Make a group, add what you spend, see who owes whom.'}</p></section>
-<section class="auth"><form id="authF" autocomplete="on">
+<section class="auth">${googleId ? '<div id="gbtn" class="gbtn"></div><p class="or">or use email</p>' : ''}<form id="authF" autocomplete="on">
 ${reg ? '<label>Your name<input name="name" required maxlength="60" autocomplete="name" placeholder="How friends know you"></label>' : ''}
 <label>Email<input name="email" type="email" required autocomplete="email"></label>
 <label>Password<input name="password" type="password" required minlength="${reg ? 8 : 1}" maxlength="72" autocomplete="${reg ? 'new-password' : 'current-password'}"${reg ? ' placeholder="At least 8 characters"' : ''}></label>
@@ -448,5 +473,6 @@ ${g ? '' : '<label>Friends, one per line (optional)<textarea name="others" place
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { /* app still works without it */ }); });
   }
+  loadGoogle();
   load();
 })();

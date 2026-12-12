@@ -70,3 +70,5 @@ h2{font-size:24px;margin:0 0 14px}h3{font:600 14px Inter;color:var(--mute);margi
 .link{background:none;border:0;color:var(--gd);font:600 15px Inter;cursor:pointer;padding:10px 0;min-height:44px}
 .rowbtns{display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex:none}
 .tag{white-space:nowrap}
+.gbtn{max-width:420px;min-height:44px;margin:4px 0 6px}
+.or{max-width:420px;text-align:center;color:var(--muted,#6b7280);font-size:14px;margin:6px 0 10px}
