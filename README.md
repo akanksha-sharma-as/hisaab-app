@@ -1,6 +1,8 @@
-# Hisaab
+# Chill Bill
 
 Split bills with friends. No ads, no fees. A small Splitwise-style app for our friend group.
+
+The app was first called Hisaab, so the code, packages and repo still use `hisaab`. Only the name people see changed.
 
 - **Web app** that installs on Android and iPhone (Add to Home Screen). No app store needed.
 - **Backend:** Spring Boot 3.5 (Java 21), PostgreSQL (Neon), Flyway, JWT login.

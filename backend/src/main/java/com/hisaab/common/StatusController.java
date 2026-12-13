@@ -12,6 +12,6 @@ public class StatusController {
 
     @GetMapping(value = "/api/status", produces = MediaType.APPLICATION_JSON_VALUE)
     public Map<String, String> status() {
-        return Map.of("app", "Hisaab API", "status", "UP");
+        return Map.of("app", "Chill Bill API", "status", "UP");
     }
 }

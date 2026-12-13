@@ -1,4 +1,4 @@
-# Hisaab — progress
+# Chill Bill — progress (code name: hisaab)
 
 ## Done (1 Dec 2026)
 
@@ -25,6 +25,12 @@
   - The button only shows when `GOOGLE_CLIENT_ID` is set on the server. Email + password still works.
 - Phone-number login is **not** added: it needs an SMS service that charges per message.
 
+## Done (13 Dec 2026, later)
+
+- **Renamed to Chill Bill** everywhere people see it: login screen, page title, phone app name, WhatsApp invite text,
+  help hints and /api/status. Code, packages, database names and the repo still say `hisaab`.
+  The service worker cache was bumped so phones pick up the new name.
+
 ## Not checked yet
 
 - The Java code was written in a workspace that could not download libraries, so **the first compile is in GitHub Actions**. Check the Actions tab after each push.
@@ -32,7 +38,7 @@
 
 ## Deploy steps
 
-1. **Database (Neon):** create a database for Hisaab (a new project, or a new database inside an existing project).
+1. **Database (Neon):** create a database for Chill Bill (a new project, or a new database inside an existing project).
    Copy the connection details. Use the JDBC form:
    `DB_URL = jdbc:postgresql://<host>/<database>?sslmode=require`, plus `DB_USERNAME` and `DB_PASSWORD`.
 2. **Server (Render):** New → Web Service → connect this repo.
@@ -47,8 +53,8 @@
 
 Do this after Render gives you the app's address (`https://<your-service>.onrender.com`).
 
-1. Go to console.cloud.google.com, signed in with the Hisaab email. Create a project called Hisaab.
-2. **Google Auth Platform → Branding** (older screens call it "OAuth consent screen"): app name Hisaab,
+1. Go to console.cloud.google.com, signed in with the Chill Bill email. Create a project called Chill Bill.
+2. **Google Auth Platform → Branding** (older screens call it "OAuth consent screen"): app name Chill Bill,
    your support email, audience **External**. Only the basic scopes are used (email, profile), so no review should be needed.
 3. **Audience:** press **Publish app** so any Gmail can sign in. While it says "Testing", only the test users you list can.
 4. **Clients → Create client → Web application.** Under **Authorized JavaScript origins** add
@@ -64,7 +70,7 @@ If a friend opens the invite inside an app's built-in browser and Google refuses
 
 - Render's free server sleeps after ~15 idle minutes; the first open after that takes about a minute.
   BookDhara already uses a keep-awake ping. Keeping two free services awake all month may go over
-  Render's free hours on one account, so Hisaab is left to sleep for now (or use a separate Render account).
+  Render's free hours on one account, so Chill Bill is left to sleep for now (or use a separate Render account).
 
 ## Next ideas
 
