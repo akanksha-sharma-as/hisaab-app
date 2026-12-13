@@ -50,6 +50,21 @@
   class ApiError extends Error {
     constructor(status, code, message) { super(message); this.status = status; this.code = code; }
   }
+  // True when an answer came from Render's "waking up" page, not from ContriBox itself.
+  const fromRender = res => !res.headers.get('X-ContriBox');
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  // Asks the server whether it's up, until it is (the free server takes 1 to 2 minutes to wake).
+  async function waitForServer() {
+    const until = Date.now() + 180000;
+    while (Date.now() < until) {
+      try {
+        const r = await fetch('/api/status', { cache: 'no-store' });
+        if (r.ok && !fromRender(r)) return true;
+      } catch (e) { /* still waking */ }
+      await wait(3000);
+    }
+    return false;
+  }
   async function api(path, { method = 'GET', body } = {}) {
     const headers = {};
     if (token) headers.Authorization = 'Bearer ' + token;
@@ -59,12 +74,20 @@
     busyTimer = setTimeout(() => toast('Waking up the server… this can take up to a minute.'), 4000);
     let res;
     try {
-      res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+      for (let tries = 0; ; tries++) {
+        res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+        // Render's waking-up page means the request never reached ContriBox, so it's safe to send again.
+        if (!fromRender(res) || tries >= 2) break;
+        clearTimeout(busyTimer);
+        toast('Waking up the server… this can take up to a minute.');
+        if (!await waitForServer()) break;
+      }
     } catch (e) {
       throw new ApiError(0, 'NETWORK', 'No connection. Check your internet and try again.');
     } finally {
       clearTimeout(busyTimer);
     }
+    if (fromRender(res)) throw new ApiError(503, 'ASLEEP', 'The server is still waking up. Please try again in a minute.');
     if (res.status === 401 && token && !path.startsWith('/api/auth/')) {
       logout();
       throw new ApiError(401, 'LOGGED_OUT', 'Please log in again.');
@@ -77,6 +100,7 @@
   }
 
   function saveLogin(data) {
+    if (!data?.accessToken) throw new ApiError(0, 'ERROR', 'Sign-in didn\'t finish. Please try again.');
     token = data.accessToken; me = data.user;
     store.set('hisaab-token', token); store.set('hisaab-user', JSON.stringify(me));
   }

@@ -22,6 +22,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -53,7 +54,9 @@ class GroupFlowTest {
     @Test
     void apiNeedsLogin() throws Exception {
         mvc.perform(get("/api/groups")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/status")).andExpect(status().isOk());
+        // The web app tells real answers from Render's "waking up" page by this mark.
+        mvc.perform(get("/api/status")).andExpect(status().isOk()).andExpect(header().string("X-ContriBox", "1"));
+        mvc.perform(get("/index.html")).andExpect(header().string("X-ContriBox", "1"));
     }
 
     @Test

@@ -11,6 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
 
 /**
  * The web app is served by this same server, so there is no CORS setup.
@@ -24,7 +25,11 @@ public class SecurityConfig {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .headers(h -> h.contentSecurityPolicy(csp -> csp.policyDirectives(
+                // X-ContriBox marks answers that really came from this app. While the free server
+                // sleeps, Render answers with its own "waking up" page instead, and the web app and
+                // its offline worker use the missing mark to tell the two apart.
+                .headers(h -> h.addHeaderWriter(new StaticHeadersWriter("X-ContriBox", "1"))
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(
                         "default-src 'self'; img-src 'self' data: https://*.googleusercontent.com; "
                                 + "script-src 'self' https://accounts.google.com/gsi/client; "
                                 + "style-src 'self' https://fonts.googleapis.com https://accounts.google.com/gsi/style; "
