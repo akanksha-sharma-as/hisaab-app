@@ -1,6 +1,7 @@
 package com.hisaab.group;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.hisaab.auth.GoogleTokenVerifier;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -9,13 +10,16 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -33,6 +37,9 @@ class GroupFlowTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @MockitoBean
+    private GoogleTokenVerifier verifier;
 
     @BeforeEach
     void cleanDatabase() {
@@ -67,31 +74,29 @@ class GroupFlowTest {
     @Test
     void friendsShareAGroupAndSettleUp() throws Exception {
         String ak = register("Akanksha", "ak@example.com");
-        String rahul = register("Rahul K", "rahul@example.com");
+        String rahul = googleLogin("g-rahul", "rahul@example.com", "Rahul K");
         String stranger = register("Stranger", "s@example.com");
 
-        // Akanksha makes a group with Rahul and Priya as names.
-        JsonNode group = body(call(ak, post("/api/groups"),
-                "{\"name\":\"Goa trip\",\"currency\":\"inr\",\"members\":[\"Rahul\",\"Priya\",\"rahul\"]}")
+        // Akanksha makes a group, then adds Rahul and Priya by email.
+        JsonNode group = body(call(ak, post("/api/groups"), "{\"name\":\"Goa trip\",\"currency\":\"inr\"}")
                 .andExpect(status().isCreated()));
         long groupId = group.get("id").asLong();
-        assertThat(group.get("members")).hasSize(3);
+        assertThat(group.get("members")).hasSize(1);
         assertThat(group.get("currency").asText()).isEqualTo("INR");
         long akId = group.get("myMemberId").asLong();
+        call(ak, post("/api/groups/" + groupId + "/members"), "{\"name\":\"Rahul\",\"email\":\"rahul@example.com\"}")
+                .andExpect(status().isOk());
+        group = body(call(ak, post("/api/groups/" + groupId + "/members"),
+                "{\"name\":\"Priya\",\"email\":\"priya@example.com\"}").andExpect(status().isOk()));
+        assertThat(group.get("members")).hasSize(3);
         long rahulSpot = group.get("members").get(1).get("id").asLong();
         long priyaId = group.get("members").get(2).get("id").asLong();
-        String code = group.get("inviteCode").asText();
 
         // Strangers can't see it.
         call(stranger, get("/api/groups/" + groupId), null).andExpect(status().isNotFound());
 
-        // Rahul opens the invite and picks the "Rahul" name.
-        call(rahul, get("/api/invites/" + code), null)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Goa trip"))
-                .andExpect(jsonPath("$.openSpots.length()").value(2));
-        JsonNode joined = body(call(rahul, post("/api/invites/" + code + "/join"), "{\"memberId\":" + rahulSpot + "}")
-                .andExpect(status().isOk()));
+        // Rahul signs in with Google using that email, so the spot is already his.
+        JsonNode joined = body(call(rahul, get("/api/groups/" + groupId), null).andExpect(status().isOk()));
         assertThat(joined.get("myMemberId").asLong()).isEqualTo(rahulSpot);
 
         // Akanksha pays 300 for all three.
@@ -164,12 +169,18 @@ class GroupFlowTest {
     @Test
     void addingByEmailLinksExistingAndFutureAccounts() throws Exception {
         String ak = register("Akanksha", "ak@example.com");
-        String rahul = register("Rahul", "rahul@example.com");
+        String rahul = googleLogin("g-rahul", "rahul@example.com", "Rahul");
         JsonNode group = body(call(ak, post("/api/groups"), "{\"name\":\"Flat\"}").andExpect(status().isCreated()));
         long groupId = group.get("id").asLong();
         String code = group.get("inviteCode").asText();
 
-        // Rahul already has an account: adding his email puts the group on his home screen at once.
+        // Adding a friend needs their email.
+        call(ak, post("/api/groups/" + groupId + "/members"), "{\"name\":\"Nobody\"}")
+                .andExpect(status().isBadRequest());
+        call(ak, post("/api/groups/" + groupId + "/members"), "{\"name\":\"Nobody\",\"email\":\" \"}")
+                .andExpect(status().isBadRequest());
+
+        // Rahul already signs in with Google: adding his email puts the group on his home screen at once.
         call(ak, post("/api/groups/" + groupId + "/members"),
                 "{\"name\":\"Rahul\",\"email\":\" Rahul@Example.com \"}")
                 .andExpect(status().isOk())
@@ -185,7 +196,8 @@ class GroupFlowTest {
                 .andExpect(jsonPath("$.members[2].phone").value("919876543210"));
         call(ak, post("/api/groups/" + groupId + "/members"), "{\"name\":\"P2\",\"email\":\"priya@example.com\"}")
                 .andExpect(jsonPath("$.code").value("EMAIL_IN_GROUP"));
-        call(ak, post("/api/groups/" + groupId + "/members"), "{\"name\":\"P3\",\"phone\":\"123\"}")
+        call(ak, post("/api/groups/" + groupId + "/members"),
+                        "{\"name\":\"P3\",\"email\":\"p3@example.com\",\"phone\":\"123\"}")
                 .andExpect(jsonPath("$.code").value("BAD_PHONE"));
 
         // Someone else can't take Priya's reserved spot through the invite link.
@@ -196,10 +208,47 @@ class GroupFlowTest {
         call(stranger, post("/api/invites/" + code + "/join"), "{\"memberId\":" + priyaSpot + "}")
                 .andExpect(jsonPath("$.code").value("SPOT_TAKEN"));
 
-        // When Priya signs up with that email, the group is already hers.
-        String priya = register("Priya S", "priya@example.com");
+        // Making a password account with Priya's email doesn't prove it's her, so it doesn't get her spot.
+        String fake = register("Not Priya", "priya@example.com");
+        call(fake, get("/api/groups/" + groupId), null).andExpect(status().isNotFound());
+        call(fake, get("/api/invites/" + code), null).andExpect(jsonPath("$.openSpots.length()").value(0));
+        call(fake, post("/api/invites/" + code + "/join"), "{\"memberId\":" + priyaSpot + "}")
+                .andExpect(jsonPath("$.code").value("SPOT_TAKEN"));
+
+        // When Priya signs in with Google using that email, the group is already hers.
+        String priya = googleLogin("g-priya", "priya@example.com", "Priya S");
         JsonNode mine = body(call(priya, get("/api/groups/" + groupId), null).andExpect(status().isOk()));
         assertThat(mine.get("myMemberId").asLong()).isEqualTo(priyaSpot);
+    }
+
+    @Test
+    void anOldNameOnlySpotCanBeGivenAnEmailButNotPickedFromTheInvite() throws Exception {
+        String ak = register("Akanksha", "ak@example.com");
+        JsonNode group = body(call(ak, post("/api/groups"), "{\"name\":\"Flat\"}").andExpect(status().isCreated()));
+        long groupId = group.get("id").asLong();
+        String code = group.get("inviteCode").asText();
+        // A spot from before emails were required: just a name.
+        jdbc.update("INSERT INTO group_members (group_id, display_name, created_at) VALUES (?, 'Neha', NOW())", groupId);
+        long nehaSpot = body(call(ak, get("/api/groups/" + groupId), null)).get("members").get(1).get("id").asLong();
+
+        // Nobody can pick it from the invite link.
+        String someone = googleLogin("g-x", "x@example.com", "Neha");
+        call(someone, get("/api/invites/" + code), null).andExpect(jsonPath("$.openSpots.length()").value(0));
+        call(someone, post("/api/invites/" + code + "/join"), "{\"memberId\":" + nehaSpot + "}")
+                .andExpect(jsonPath("$.code").value("SPOT_TAKEN"));
+
+        // Akanksha gives it Neha's email; when Neha signs in with Google it's hers.
+        call(ak, patch("/api/groups/" + groupId + "/members/" + nehaSpot), "{\"email\":\"neha@example.com\",\"phone\":\"9876543210\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.members[1].invitedEmail").value("neha@example.com"))
+                .andExpect(jsonPath("$.members[1].phone").value("919876543210"));
+        String neha = googleLogin("g-neha", "neha@example.com", "Neha R");
+        JsonNode mine = body(call(neha, get("/api/groups/" + groupId), null).andExpect(status().isOk()));
+        assertThat(mine.get("myMemberId").asLong()).isEqualTo(nehaSpot);
+
+        // A joined spot's email can't be changed.
+        call(ak, patch("/api/groups/" + groupId + "/members/" + nehaSpot), "{\"email\":\"other@example.com\"}")
+                .andExpect(jsonPath("$.code").value("MEMBER_JOINED"));
     }
 
     private long findExpense(JsonNode group, String description) {
@@ -215,6 +264,16 @@ class GroupFlowTest {
         String response = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"" + name + "\",\"email\":\"" + email + "\",\"password\":\"password123\"}"))
                 .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return json.readTree(response).get("accessToken").asText();
+    }
+
+    private String googleLogin(String sub, String email, String name) throws Exception {
+        String credential = "tok-" + sub;
+        when(verifier.verify(credential)).thenReturn(new GoogleTokenVerifier.GoogleUser(sub, email, name));
+        String response = mvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"credential\":\"" + credential + "\"}"))
+                .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return json.readTree(response).get("accessToken").asText();
     }

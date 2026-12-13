@@ -38,6 +38,18 @@
   live site uses it. Same screens changed as before; the service worker cache is now `hisaab-v6`.
   Code, packages and database still say `hisaab`. Note: an existing split app called "Contri" shows up near it in store searches.
 
+## Done (13 Dec 2026, friends need an email)
+
+- **Every friend is added with their email** (phone stays optional, only for the WhatsApp invite).
+  The "friends, one per line" names box on New group is gone; friends are added from the Members tab.
+- A spot saved for an email is linked **only to someone who signs in with Google using that email**.
+  A password sign-up never proved the email, so it no longer takes saved spots (it gets them once that
+  person uses Continue with Google).
+- The invite link lets people join **as themselves** only. Picking someone else's name from a list is gone.
+- Older name-only spots show "no email yet" and an **Add email** button, so their expenses stay and the right
+  person gets them later. New API: `PATCH /api/groups/{id}/members/{memberId}` with `{email, phone}`.
+- Service worker cache is now `hisaab-v10`.
+
 ## Not checked yet
 
 - The Java code was written in a workspace that could not download libraries, so **the first compile is in GitHub Actions**. Check the Actions tab after each push.

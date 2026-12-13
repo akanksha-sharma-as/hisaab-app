@@ -50,8 +50,8 @@ public class AuthService {
         }
         User user = users.save(new User(request.name().trim(), email,
                 passwordEncoder.encode(request.password()), clock.instant()));
-        // Friends may have added this email to their groups before the account existed.
-        groupService.linkWaitingSpots(user.getId(), email);
+        // Spots friends reserved for this email are NOT linked here: a password sign-up doesn't prove
+        // the person owns the email. They are linked the first time this person signs in with Google.
         return respond(user);
     }
 

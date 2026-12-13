@@ -84,9 +84,4 @@ public class GroupMember {
     public void setPhone(String phone) {
         this.phone = phone;
     }
-
-    /** A spot reserved for an email can only be taken by the account with that email. */
-    public boolean isReservedForSomeoneElse(String email) {
-        return inviteEmail != null && !inviteEmail.equalsIgnoreCase(email);
-    }
 }

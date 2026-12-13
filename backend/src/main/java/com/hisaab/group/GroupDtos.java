@@ -12,22 +12,24 @@ public final class GroupDtos {
     private GroupDtos() {
     }
 
-    public record CreateGroupRequest(
-            @NotBlank @Size(max = 60) String name,
-            String currency,
-            @Size(max = 49) List<String> members) {
+    /** Friends are added afterwards, each with their email, so every spot belongs to a real person. */
+    public record CreateGroupRequest(@NotBlank @Size(max = 60) String name, String currency) {
     }
 
     public record UpdateGroupRequest(@NotBlank @Size(max = 60) String name, String currency) {
     }
 
-    /** email and phone are optional. */
+    /** email is required: it is how the right person gets this spot. phone is optional, for WhatsApp only. */
     public record AddMemberRequest(@NotBlank @Size(max = 40) String name,
-                                   @Size(max = 254) String email,
+                                   @NotBlank @Size(max = 254) String email,
                                    @Size(max = 20) String phone) {
     }
 
-    /** memberId: the name in the group that is you, or null to be added as a new member. */
+    /** Gives an older name-only spot an email (and optionally a phone). */
+    public record MemberContactRequest(@NotBlank @Size(max = 254) String email, @Size(max = 20) String phone) {
+    }
+
+    /** memberId: a spot reserved for your own (Google-checked) email, or null to be added as yourself. */
     public record JoinRequest(Long memberId) {
     }
 

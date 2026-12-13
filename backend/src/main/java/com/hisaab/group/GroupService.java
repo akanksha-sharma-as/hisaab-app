@@ -80,19 +80,7 @@ public class GroupService {
         ExpenseGroup group = groups.save(new ExpenseGroup(request.name().trim(), currency(request.currency()),
                 newInviteCode(), userId, clock.instant()));
 
-        List<String> taken = new ArrayList<>();
         members.save(new GroupMember(group.getId(), cut(user.getName()), userId, clock.instant()));
-        taken.add(user.getName().trim().toLowerCase(Locale.ROOT));
-        if (request.members() != null) {
-            for (String raw : request.members()) {
-                String name = raw == null ? "" : cut(raw);
-                if (name.isEmpty() || taken.contains(name.toLowerCase(Locale.ROOT))) {
-                    continue;
-                }
-                taken.add(name.toLowerCase(Locale.ROOT));
-                members.save(new GroupMember(group.getId(), name, null, clock.instant()));
-            }
-        }
         return buildDetail(group, userId);
     }
 
@@ -127,10 +115,10 @@ public class GroupService {
     }
 
     /**
-     * Adds a friend by name, with an optional email and phone.
-     * With an email: if that person already has an account they are linked at once (the group shows up for them);
-     * otherwise the spot waits and is linked when they sign up with that email.
-     * The phone is only kept for the WhatsApp invite button.
+     * Adds a friend by name and email (phone optional, only for the WhatsApp invite button).
+     * The spot is reserved for that email. If the person already signs in with Google using it, they are linked
+     * at once (the group shows up for them); otherwise the spot waits until they sign in with Google using it.
+     * Nobody else can take it, and a password account can't take it either, since that never proved the email.
      */
     @Transactional
     public GroupDetail addMember(Long groupId, Long userId, AddMemberRequest request) {
@@ -146,28 +134,60 @@ public class GroupService {
         if (nameTaken(all, name)) {
             throw ApiException.badRequest("NAME_TAKEN", "That name is already in the group.");
         }
-        String email = normalizeEmail(request.email());
         GroupMember member = new GroupMember(groupId, name, null, clock.instant());
-        member.setPhone(normalizePhone(request.phone()));
-        if (email != null) {
-            if (all.stream().anyMatch(m -> email.equalsIgnoreCase(m.getInviteEmail()))) {
-                throw ApiException.badRequest("EMAIL_IN_GROUP", "Someone with that email is already in the group.");
-            }
-            Optional<User> existing = users.findByEmail(email);
-            if (existing.isPresent()) {
-                Long friendId = existing.get().getId();
-                if (all.stream().anyMatch(m -> friendId.equals(m.getUserId()))) {
-                    throw ApiException.badRequest("ALREADY_IN_GROUP", "That person is already in the group.");
-                }
-                member.setUserId(friendId);
-            }
-            member.setInviteEmail(email);
-        }
+        String phone = normalizePhone(request.phone());
+        reserveFor(member, requireEmail(request.email()), all);
+        member.setPhone(phone);
         members.save(member);
         return buildDetail(groups.findById(groupId).orElseThrow(), userId);
     }
 
-    /** Called right after sign-up: gives the new account every spot that was waiting for its email. */
+    /** Gives an older name-only spot (one nobody has joined yet) an email, so the right person gets it. */
+    @Transactional
+    public GroupDetail setMemberContact(Long groupId, Long userId, Long memberId, String rawEmail, String rawPhone) {
+        requireMember(groupId, userId);
+        GroupMember member = members.findById(memberId)
+                .filter(m -> m.getGroupId().equals(groupId))
+                .orElseThrow(() -> ApiException.notFound("MEMBER_NOT_FOUND", "That member isn't in this group."));
+        if (member.getUserId() != null) {
+            throw ApiException.badRequest("MEMBER_JOINED", "This friend has already joined.");
+        }
+        String email = requireEmail(rawEmail);
+        String phone = normalizePhone(rawPhone);
+        List<GroupMember> others = members.findByGroupIdOrderByIdAsc(groupId).stream()
+                .filter(m -> !m.getId().equals(memberId))
+                .toList();
+        reserveFor(member, email, others);
+        if (phone != null) {
+            member.setPhone(phone);
+        }
+        return buildDetail(groups.findById(groupId).orElseThrow(), userId);
+    }
+
+    /** Reserves the spot for an email, and links it at once if that person already signs in with Google. */
+    private void reserveFor(GroupMember member, String email, List<GroupMember> others) {
+        if (others.stream().anyMatch(m -> email.equalsIgnoreCase(m.getInviteEmail()))) {
+            throw ApiException.badRequest("EMAIL_IN_GROUP", "Someone with that email is already in the group.");
+        }
+        Optional<User> existing = users.findByEmail(email);
+        if (existing.isPresent()) {
+            Long friendId = existing.get().getId();
+            if (others.stream().anyMatch(m -> friendId.equals(m.getUserId()))) {
+                throw ApiException.badRequest("ALREADY_IN_GROUP", "That person is already in the group.");
+            }
+            if (isVerified(existing.get())) {
+                member.setUserId(friendId);
+            }
+        }
+        member.setInviteEmail(email);
+    }
+
+    /** Only Google sign-in proves someone owns their email. */
+    private static boolean isVerified(User user) {
+        return user.getGoogleSub() != null;
+    }
+
+    /** Called after a Google sign-in: gives the account every spot that was waiting for its email. */
     @Transactional
     public void linkWaitingSpots(Long userId, String email) {
         for (GroupMember spot : members.findByInviteEmailAndUserIdIsNull(email)) {
@@ -203,13 +223,17 @@ public class GroupService {
         return buildDetail(group, userId);
     }
 
+    /**
+     * What someone sees on opening an invite link. They can only join as themselves, or take a spot that was
+     * reserved for their own Google-checked email. Picking someone else's name is not possible.
+     */
     @Transactional(readOnly = true)
     public InvitePreview invitePreview(String code, Long userId) {
         ExpenseGroup group = byInvite(code);
-        String myEmail = users.findById(userId).orElseThrow().getEmail();
+        User me = users.findById(userId).orElseThrow();
         boolean already = members.findByGroupIdAndUserId(group.getId(), userId).isPresent();
         List<MemberView> open = members.findByGroupIdOrderByIdAsc(group.getId()).stream()
-                .filter(m -> m.getUserId() == null && !m.isReservedForSomeoneElse(myEmail))
+                .filter(m -> canTake(m, me))
                 .map(m -> new MemberView(m.getId(), m.getDisplayName(), false, false, null, null))
                 .toList();
         return new InvitePreview(group.getId(), group.getName(), already, open);
@@ -223,13 +247,12 @@ public class GroupService {
         }
         List<GroupMember> all = members.findByGroupIdOrderByIdAsc(group.getId());
         if (memberId != null) {
-            String myEmail = users.findById(userId).orElseThrow().getEmail();
+            User me = users.findById(userId).orElseThrow();
             GroupMember spot = all.stream()
-                    .filter(m -> m.getId().equals(memberId) && m.getUserId() == null
-                            && !m.isReservedForSomeoneElse(myEmail))
+                    .filter(m -> m.getId().equals(memberId) && canTake(m, me))
                     .findFirst()
                     .orElseThrow(() -> ApiException.badRequest("SPOT_TAKEN",
-                            "Someone already joined as that name. Pick another or join as yourself."));
+                            "That spot isn't yours. Join as yourself instead."));
             spot.setUserId(userId);
         } else {
             if (all.size() >= MAX_MEMBERS) {
@@ -243,6 +266,12 @@ public class GroupService {
             members.save(new GroupMember(group.getId(), name, userId, clock.instant()));
         }
         return buildDetail(group, userId);
+    }
+
+    /** A spot can be taken only by the Google-checked account whose email it was reserved for. */
+    private static boolean canTake(GroupMember spot, User me) {
+        return spot.getUserId() == null && spot.getInviteEmail() != null && isVerified(me)
+                && spot.getInviteEmail().equalsIgnoreCase(me.getEmail());
     }
 
     /** The caller's member row in the group. Non-members get "not found" so groups can't be discovered. */
@@ -306,9 +335,9 @@ public class GroupService {
         return code;
     }
 
-    private static String normalizeEmail(String raw) {
+    private static String requireEmail(String raw) {
         if (raw == null || raw.isBlank()) {
-            return null;
+            throw ApiException.badRequest("EMAIL_REQUIRED", "Enter their email, so only they can join as this person.");
         }
         String email = raw.trim().toLowerCase(Locale.ROOT);
         if (!EMAIL.matcher(email).matches()) {

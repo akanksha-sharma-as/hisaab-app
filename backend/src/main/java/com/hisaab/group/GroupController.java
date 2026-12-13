@@ -6,6 +6,7 @@ import com.hisaab.group.GroupDtos.GroupDetail;
 import com.hisaab.group.GroupDtos.GroupSummary;
 import com.hisaab.group.GroupDtos.InvitePreview;
 import com.hisaab.group.GroupDtos.JoinRequest;
+import com.hisaab.group.GroupDtos.MemberContactRequest;
 import com.hisaab.group.GroupDtos.UpdateGroupRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -62,6 +63,12 @@ public class GroupController {
     public GroupDetail addMember(@AuthenticationPrincipal Long userId, @PathVariable Long groupId,
                                  @Valid @RequestBody AddMemberRequest request) {
         return groupService.addMember(groupId, userId, request);
+    }
+
+    @PatchMapping("/api/groups/{groupId}/members/{memberId}")
+    public GroupDetail setMemberContact(@AuthenticationPrincipal Long userId, @PathVariable Long groupId,
+                                        @PathVariable Long memberId, @Valid @RequestBody MemberContactRequest request) {
+        return groupService.setMemberContact(groupId, userId, memberId, request.email(), request.phone());
     }
 
     @DeleteMapping("/api/groups/{groupId}/members/{memberId}")
