@@ -17,6 +17,7 @@
   let groups = null;      // list for the home screen
   let group = null;       // full detail of the open group
   let invite = null;      // preview of an invite link
+  let claim = null;       // preview of a friend's private invite link
   let tab = 'exp';
   let authMode = 'login';
   let googleId = store.get('hisaab-gid');    // set when the server has Google sign-in switched on (remembered from last visit)
@@ -171,6 +172,7 @@
     const h = location.hash.slice(1);
     return h.startsWith('g-') ? { name: 'group', id: Number(h.slice(2)) }
       : h.startsWith('join-') ? { name: 'join', code: h.slice(5) }
+      : h.startsWith('claim-') ? { name: 'claim', code: h.slice(6) }
       : { name: 'home' };
   }
 
@@ -184,6 +186,7 @@
         if (group?.id !== r.id) { group = null; tab = 'exp'; render(); }
         group = await api('/api/groups/' + r.id);
       } else if (r.name === 'join') { invite = null; render(); invite = await api('/api/invites/' + encodeURIComponent(r.code)); }
+      else if (r.name === 'claim') { claim = null; render(); claim = await api('/api/claims/' + encodeURIComponent(r.code)); }
     } catch (e) {
       if (e.code === 'LOGGED_OUT') return;
       note = e.message;
@@ -203,12 +206,12 @@
       app.innerHTML = groupView();
     } else {
       top.innerHTML = `<span class="logo"><i>₹</i>ContriBox</span><button class="btn ghost sm" data-a="account">${esc(initial(me?.name))}</button>`;
-      app.innerHTML = r.name === 'join' ? joinView() : homeView();
+      app.innerHTML = r.name === 'join' ? joinView() : r.name === 'claim' ? claimView() : homeView();
     }
   }
 
   function authView(r) {
-    const joining = r.name === 'join';
+    const joining = r.name === 'join' || r.name === 'claim';
     const reg = authMode === 'register';
     return `<section class="hero"><h1>${joining ? 'You’re invited to a group.' : 'Split bills with your friends.'}</h1><p>${joining ? 'Log in or make an account to join it.' : 'No ads, no limits. Make a group, add what you spend, see who owes whom.'}</p></section>
 <section class="auth">${googleId ? '<div id="gbtn" class="gbtn"><div class="gsi"></div></div><p class="or">or use email</p>' : ''}<form id="authF" autocomplete="on">
@@ -236,6 +239,25 @@ ${reg ? '<label>Your name<input name="name" required maxlength="60" autocomplete
     }
     return h + '</section>';
   }
+
+  function claimView() {
+    let h = '<section class="wrap">';
+    if (note) return h + `<p class="note">${esc(note)}</p><p><a class="btn ghost" href="#">Go to my groups</a></p></section>`;
+    if (!claim) return h + '<p class="mute">Opening your invite…</p></section>';
+    if (!claim.available) {
+      return h + '<h2>This invite was already used</h2><p>Ask the friend who invited you to send you a new one.</p><p><a class="btn ghost" href="#">Go to my groups</a></p></section>';
+    }
+    if (claim.alreadyMember) {
+      return h + `<h2>${esc(claim.groupName)}</h2><p>You’re already in this group.</p><a class="btn" href="#g-${Number(claim.groupId)}">Open group</a></section>`;
+    }
+    return h + `<h2>Join “${esc(claim.groupName)}”</h2><p>You were added as <b>${esc(claim.memberName)}</b>. Any expenses already added for ${esc(claim.memberName)} will count for you.</p>
+<p><button class="btn wide" data-a="claimIt">Join as ${esc(claim.memberName)}</button></p></section>`;
+  }
+
+  // A friend's private invite link, and a WhatsApp chat with it already typed.
+  const privateLink = m => location.origin + '/#claim-' + m.claimCode;
+  const waInvite = (m, g) => (m.phone ? 'https://wa.me/' + m.phone : 'https://wa.me/') + '?text=' +
+    encodeURIComponent(`Hi ${m.name}! I added you to our "${g.name}" group on ContriBox to split expenses. This link is just for you: ${privateLink(m)}`);
 
   function joinView() {
     let h = '<section class="wrap">';
@@ -282,13 +304,13 @@ ${reg ? '<label>Your name<input name="name" required maxlength="60" autocomplete
       h += `<div class="invite"><b>Invite friends</b><small class="mute"> · people who open it join as themselves</small><code>${esc(link)}</code><div class="btns"><button class="btn sm" data-a="copyLink">Copy link</button><a class="btn ghost sm" href="${esc(wa)}" target="_blank" rel="noopener">Share on WhatsApp</a><button class="btn ghost sm" data-a="resetLink">New link</button></div></div>`;
       h += '<h3>Members</h3><ul class="list">' + g.members.map(m => {
         const tag = m.me ? '<span class="tag">you</span>' : m.joined ? '<span class="tag">joined</span>' : '<span class="tag off">not joined</span>';
-        const sub = m.invitedEmail ? `<small>waiting for ${esc(m.invitedEmail)}</small>` : !m.joined ? '<small>no email yet, so nobody can join as them</small>' : '';
-        const mail = !m.joined && !m.invitedEmail ? `<button class="btn sm" data-a="mailMem" data-id="${Number(m.id)}">Add email</button>` : '';
-        const waOne = m.phone ? `<a class="btn ghost sm" href="https://wa.me/${esc(m.phone)}?text=${encodeURIComponent(`Hi ${m.name}! Join our "${g.name}" group on ContriBox to split expenses: ${link}`)}" target="_blank" rel="noopener">WhatsApp</a>` : '';
+        const sub = m.joined ? (!m.me && m.accountEmail ? `<small>${esc(m.accountEmail)}</small>` : '')
+          : `<small>${m.invitedEmail ? esc(m.invitedEmail) : m.phone ? '+' + esc(m.phone) : ''}${m.invitedEmail || m.phone ? ' · ' : ''}hasn’t opened their invite yet</small>`;
+        const waOne = !m.joined && m.claimCode ? `<a class="btn sm" href="${esc(waInvite(m, g))}" target="_blank" rel="noopener">Send on WhatsApp</a><button class="btn ghost sm" data-a="copyMine" data-id="${Number(m.id)}">Copy link</button>` : '';
         const rm = !m.joined ? `<button class="btn ghost sm danger" data-a="rmMem" data-id="${Number(m.id)}" aria-label="Remove ${esc(m.name)}">Remove</button>` : '';
-        return `<li class="row still"><span class="av">${esc(initial(m.name))}</span><span class="grow"><b>${esc(m.name)}${tag}</b>${sub}</span><span class="rowbtns">${mail}${waOne}${rm}</span></li>`;
+        return `<li class="row still"><span class="av">${esc(initial(m.name))}</span><span class="grow"><b>${esc(m.name)}${tag}</b>${sub}</span><span class="rowbtns">${waOne}${rm}</span></li>`;
       }).join('') + '</ul>';
-      h += '<p><button class="btn ghost wide" data-a="addFriend">+ Add friend</button></p><p class="hint">Each friend is added with their email. Only the person who signs in with Google using that email becomes that friend. A phone number lets you send them the invite on WhatsApp. Someone in an expense can’t be removed.</p>';
+      h += '<p><button class="btn ghost wide" data-a="addFriend">+ Add friend</button></p><p class="hint">Each friend gets their own private invite link. Only the person who opens it joins as that friend, and it works once. Someone in an expense can’t be removed.</p>';
     }
     h += '</section>';
     h += '<div class="fab"><button class="btn ghost" data-a="pay">Settle up</button><button class="btn" data-a="addExp">+ Add expense</button></div>';
@@ -388,18 +410,15 @@ ${g ? '' : '<p class="hint">You’re added automatically. After this, add friend
   function friendForm() {
     openSheet('Add friend', `<form id="memF">
 <label>Name<input name="name" required maxlength="40" placeholder="How the group knows them"></label>
-<label>Email<input name="email" type="email" required maxlength="254" autocomplete="off" placeholder="The Gmail they sign in with"></label>
-<label>Phone (optional)<input name="phone" type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="For a WhatsApp invite, e.g. 98765 43210"></label>
-<p class="hint">Only the person who signs in with Google using this email becomes this friend. Nobody else can take their place.</p>
+<label>Phone or email<input name="contact" required maxlength="254" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="98765 43210 or name@gmail.com"></label>
+<p class="hint">We’ll give them a private invite link. Only the person who opens it joins as this friend.</p>
 <p class="err" id="err"></p><div class="actions"><button class="btn">Add friend</button></div></form>`);
   }
 
-  function emailForm(m) {
-    openSheet('Add ' + m.name + '’s email', `<form id="mailF" data-id="${Number(m.id)}">
-<label>Email<input name="email" type="email" required maxlength="254" autocomplete="off" placeholder="The Gmail they sign in with"></label>
-<label>Phone (optional)<input name="phone" type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="For a WhatsApp invite, e.g. 98765 43210"></label>
-<p class="hint">When ${esc(m.name)} signs in with Google using this email, this spot and its expenses become theirs.</p>
-<p class="err" id="err"></p><div class="actions"><button class="btn">Save email</button></div></form>`);
+  // Shown right after adding a friend, so the invite can go out at once.
+  function sendInviteSheet(m) {
+    openSheet(m.name + ' added', `<p>Send ${esc(m.name)} their private invite link. When they open it and sign in, they join the group as ${esc(m.name)}.</p>
+<div class="actions"><button type="button" class="btn ghost" data-a="copyMine" data-id="${Number(m.id)}">Copy link</button><a class="btn" href="${esc(waInvite(m, group))}" target="_blank" rel="noopener" data-a="close">Send on WhatsApp</a></div>`);
   }
 
   function accountSheet() {
@@ -437,7 +456,14 @@ ${g ? '' : '<p class="hint">You’re added automatically. After this, add friend
     else if (a === 'tab') { tab = b.dataset.k; render(); }
     else if (a === 'newGroup') groupForm();
     else if (a === 'addFriend') friendForm();
-    else if (a === 'mailMem') { const m = group?.members.find(x => x.id === Number(b.dataset.id)); if (m) emailForm(m); }
+    else if (a === 'copyMine') {
+      const m = group?.members.find(x => x.id === Number(b.dataset.id)); if (!m?.claimCode) return;
+      try { await navigator.clipboard.writeText(privateLink(m)); toast(`${m.name}’s invite link copied.`); } catch (e) { toast('Copy failed. Use Send on WhatsApp instead.'); }
+    }
+    else if (a === 'claimIt') {
+      const r = route();
+      await run(b, async () => { group = await api(`/api/claims/${encodeURIComponent(r.code)}`, { method: 'POST' }); location.hash = 'g-' + group.id; }, 'You joined the group.');
+    }
     else if (a === 'settings' && group) groupForm(group);
     else if (a === 'addExp') expenseForm();
     else if (a === 'pay') payForm(Number(b.dataset.f) || null, Number(b.dataset.t) || null, Number(b.dataset.amt) || 0);
@@ -493,16 +519,16 @@ ${g ? '' : '<p class="hint">You’re added automatically. After this, add friend
       return;
     }
     if (f.id === 'memF') {
-      const name = f.name.value.trim(), email = f.email.value.trim(), phone = f.phone.value.trim();
+      const name = f.elements.name.value.trim(), contact = f.elements.contact.value.trim();
       if (!name) return fail('Enter a name.');
-      if (!email) return fail('Enter their email.');
-      if (await run(btn, async () => setGroup(await api(`/api/groups/${gid}/members`, { method: 'POST', body: { name, email, phone: phone || null } })), 'Friend added.')) closeSheet();
-      return;
-    }
-    if (f.id === 'mailF') {
-      const email = f.email.value.trim(), phone = f.phone.value.trim();
-      if (!email) return fail('Enter their email.');
-      if (await run(btn, async () => setGroup(await api(`/api/groups/${gid}/members/${Number(f.dataset.id)}`, { method: 'PATCH', body: { email, phone: phone || null } })), 'Email added.')) closeSheet();
+      if (!contact) return fail('Enter their phone number or email.');
+      const isEmail = contact.includes('@');
+      const body = { name, email: isEmail ? contact : null, phone: isEmail ? null : contact };
+      if (await run(btn, async () => setGroup(await api(`/api/groups/${gid}/members`, { method: 'POST', body })))) {
+        const added = group.members.reduce((x, m) => (!x || m.id > x.id ? m : x), null);
+        if (added && !added.joined && added.claimCode) sendInviteSheet(added);
+        else { closeSheet(); toast(`${name} added. They’re already on ContriBox, so the group shows up for them.`); }
+      }
       return;
     }
     if (f.id === 'grpF') {

@@ -14,4 +14,6 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> 
     List<GroupMember> findByUserId(Long userId);
 
     List<GroupMember> findByInviteEmailAndUserIdIsNull(String inviteEmail);
+
+    Optional<GroupMember> findByClaimToken(String claimToken);
 }

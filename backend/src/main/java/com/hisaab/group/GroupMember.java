@@ -35,6 +35,10 @@ public class GroupMember {
     @Column(length = 15)
     private String phone;
 
+    /** Secret part of this friend's private invite link. Cleared once someone joins as this friend. */
+    @Column(name = "claim_token", length = 40)
+    private String claimToken;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -75,6 +79,14 @@ public class GroupMember {
 
     public void setInviteEmail(String inviteEmail) {
         this.inviteEmail = inviteEmail;
+    }
+
+    public String getClaimToken() {
+        return claimToken;
+    }
+
+    public void setClaimToken(String claimToken) {
+        this.claimToken = claimToken;
     }
 
     public String getPhone() {

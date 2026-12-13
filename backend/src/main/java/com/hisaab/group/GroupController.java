@@ -1,6 +1,7 @@
 package com.hisaab.group;
 
 import com.hisaab.group.GroupDtos.AddMemberRequest;
+import com.hisaab.group.GroupDtos.ClaimPreview;
 import com.hisaab.group.GroupDtos.CreateGroupRequest;
 import com.hisaab.group.GroupDtos.GroupDetail;
 import com.hisaab.group.GroupDtos.GroupSummary;
@@ -80,6 +81,16 @@ public class GroupController {
     @PostMapping("/api/groups/{groupId}/invite/reset")
     public GroupDetail resetInvite(@AuthenticationPrincipal Long userId, @PathVariable Long groupId) {
         return groupService.resetInvite(groupId, userId);
+    }
+
+    @GetMapping("/api/claims/{code}")
+    public ClaimPreview claimPreview(@AuthenticationPrincipal Long userId, @PathVariable String code) {
+        return groupService.claimPreview(code, userId);
+    }
+
+    @PostMapping("/api/claims/{code}")
+    public GroupDetail claim(@AuthenticationPrincipal Long userId, @PathVariable String code) {
+        return groupService.claim(code, userId);
     }
 
     @GetMapping("/api/invites/{code}")

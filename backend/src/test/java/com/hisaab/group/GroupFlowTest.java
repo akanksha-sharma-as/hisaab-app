@@ -177,9 +177,9 @@ class GroupFlowTest {
         long groupId = group.get("id").asLong();
         String code = group.get("inviteCode").asText();
 
-        // Adding a friend needs their email.
+        // Adding a friend needs their phone number or email.
         call(ak, post("/api/groups/" + groupId + "/members"), "{\"name\":\"Nobody\"}")
-                .andExpect(status().isBadRequest());
+                .andExpect(jsonPath("$.code").value("CONTACT_REQUIRED"));
         call(ak, post("/api/groups/" + groupId + "/members"), "{\"name\":\"Nobody\",\"email\":\" \"}")
                 .andExpect(status().isBadRequest());
 
@@ -225,6 +225,46 @@ class GroupFlowTest {
     }
 
     @Test
+    void aPhoneOnlyFriendJoinsThroughTheirPrivateLinkOnce() throws Exception {
+        String ak = register("Akanksha", "ak@example.com");
+        JsonNode group = body(call(ak, post("/api/groups"), "{\"name\":\"Goa\"}").andExpect(status().isCreated()));
+        long groupId = group.get("id").asLong();
+        JsonNode added = body(call(ak, post("/api/groups/" + groupId + "/members"),
+                "{\"name\":\"Rahul\",\"phone\":\"98765 43210\"}").andExpect(status().isOk()));
+        JsonNode spot = added.get("members").get(1);
+        assertThat(spot.get("phone").asText()).isEqualTo("919876543210");
+        assertThat(spot.get("invitedEmail").isNull()).isTrue();
+        String link = spot.get("claimCode").asText();
+        assertThat(link).hasSize(24);
+
+        // Rahul opens his private link (signed in any way) and becomes "Rahul".
+        String rahul = register("Rahul K", "rahul@example.com");
+        call(rahul, get("/api/claims/" + link), null)
+                .andExpect(jsonPath("$.groupName").value("Goa"))
+                .andExpect(jsonPath("$.memberName").value("Rahul"))
+                .andExpect(jsonPath("$.available").value(true));
+        JsonNode joined = body(call(rahul, post("/api/claims/" + link), null).andExpect(status().isOk()));
+        assertThat(joined.get("myMemberId").asLong()).isEqualTo(spot.get("id").asLong());
+
+        // Akanksha sees which account joined as Rahul. The link is gone.
+        JsonNode now = body(call(ak, get("/api/groups/" + groupId), null));
+        assertThat(now.get("members").get(1).get("accountEmail").asText()).isEqualTo("rahul@example.com");
+        assertThat(now.get("members").get(1).get("claimCode").isNull()).isTrue();
+
+        // The link works once.
+        String other = register("Other", "o@example.com");
+        call(other, get("/api/claims/" + link), null).andExpect(jsonPath("$.available").value(false));
+        call(other, post("/api/claims/" + link), null).andExpect(jsonPath("$.code").value("LINK_USED"));
+        call(other, get("/api/groups/" + groupId), null).andExpect(status().isNotFound());
+
+        // Someone already in the group can't take a second spot.
+        JsonNode withPriya = body(call(ak, post("/api/groups/" + groupId + "/members"),
+                "{\"name\":\"Priya\",\"email\":\"priya@example.com\"}"));
+        String priyaLink = withPriya.get("members").get(2).get("claimCode").asText();
+        call(rahul, post("/api/claims/" + priyaLink), null).andExpect(jsonPath("$.code").value("ALREADY_IN_GROUP"));
+    }
+
+    @Test
     void anOldNameOnlySpotCanBeGivenAnEmailButNotPickedFromTheInvite() throws Exception {
         String ak = register("Akanksha", "ak@example.com");
         JsonNode group = body(call(ak, post("/api/groups"), "{\"name\":\"Flat\"}").andExpect(status().isCreated()));
@@ -232,7 +272,10 @@ class GroupFlowTest {
         String code = group.get("inviteCode").asText();
         // A spot from before emails were required: just a name.
         jdbc.update("INSERT INTO group_members (group_id, display_name, created_at) VALUES (?, 'Neha', NOW())", groupId);
-        long nehaSpot = body(call(ak, get("/api/groups/" + groupId), null)).get("members").get(1).get("id").asLong();
+        JsonNode withNeha = body(call(ak, get("/api/groups/" + groupId), null));
+        long nehaSpot = withNeha.get("members").get(1).get("id").asLong();
+        // It gets a private link too, so it can be sent on WhatsApp.
+        assertThat(withNeha.get("members").get(1).get("claimCode").asText()).hasSize(24);
 
         // Nobody can pick it from the invite link.
         String someone = googleLogin("g-x", "x@example.com", "Neha");

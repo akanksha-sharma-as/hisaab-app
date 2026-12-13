@@ -19,22 +19,32 @@ public final class GroupDtos {
     public record UpdateGroupRequest(@NotBlank @Size(max = 60) String name, String currency) {
     }
 
-    /** email is required: it is how the right person gets this spot. phone is optional, for WhatsApp only. */
+    /** A phone number or an email is needed (either one). Each friend also gets a private invite link. */
     public record AddMemberRequest(@NotBlank @Size(max = 40) String name,
-                                   @NotBlank @Size(max = 254) String email,
+                                   @Size(max = 254) String email,
                                    @Size(max = 20) String phone) {
     }
 
-    /** Gives an older name-only spot an email (and optionally a phone). */
-    public record MemberContactRequest(@NotBlank @Size(max = 254) String email, @Size(max = 20) String phone) {
+    /** Gives a spot nobody has joined yet a phone number or an email. */
+    public record MemberContactRequest(@Size(max = 254) String email, @Size(max = 20) String phone) {
     }
 
     /** memberId: a spot reserved for your own (Google-checked) email, or null to be added as yourself. */
     public record JoinRequest(Long memberId) {
     }
 
-    /** invitedEmail: waiting for this email to sign up. phone: for the WhatsApp invite button. */
-    public record MemberView(Long id, String name, boolean joined, boolean me, String invitedEmail, String phone) {
+    /**
+     * invitedEmail: waiting for this email to sign in. phone: for the WhatsApp invite button.
+     * claimCode: the private invite link's code, while nobody has joined as this friend.
+     * accountEmail: the email of whoever joined as this friend, so the group can see it's the right person.
+     */
+    public record MemberView(Long id, String name, boolean joined, boolean me, String invitedEmail, String phone,
+                             String claimCode, String accountEmail) {
+    }
+
+    /** What a friend sees on opening their private invite link. available is false once it was used. */
+    public record ClaimPreview(Long groupId, String groupName, String memberName, boolean alreadyMember,
+                               boolean available) {
     }
 
     /** splits maps member id to that member's share. A payment has one split: the person paid. */

@@ -50,6 +50,17 @@
   person gets them later. New API: `PATCH /api/groups/{id}/members/{memberId}` with `{email, phone}`.
 - Service worker cache is now `hisaab-v10`.
 
+## Done (13 Dec 2026, phone or email + private links)
+
+- **Add friend takes a phone number or an email**, in one box. Either one is enough.
+- **Every friend not yet joined has a private invite link** (`/#claim-<code>`, 24 random characters).
+  "Send on WhatsApp" opens a chat with their number (or WhatsApp's contact picker if there's no number)
+  with the link typed. Whoever opens it, signed in any way, becomes that friend. **It works once.**
+  API: `GET /api/claims/{code}` (preview) and `POST /api/claims/{code}` (join). DB: `group_members.claim_token` (V4).
+- With an email, the spot still links by itself when that person signs in with Google using it.
+- The Members tab shows the email of whoever joined as each friend, so a mix-up is easy to see.
+- Older friends without a link get one the next time the group is opened. Service worker cache is `hisaab-v12`.
+
 ## Not checked yet
 
 - The Java code was written in a workspace that could not download libraries, so **the first compile is in GitHub Actions**. Check the Actions tab after each push.

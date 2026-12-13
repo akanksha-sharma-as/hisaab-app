@@ -8,6 +8,7 @@ import com.hisaab.expense.ExpenseKind;
 import com.hisaab.expense.ExpenseRepository;
 import com.hisaab.expense.ExpenseSplitRepository;
 import com.hisaab.group.GroupDtos.AddMemberRequest;
+import com.hisaab.group.GroupDtos.ClaimPreview;
 import com.hisaab.group.GroupDtos.CreateGroupRequest;
 import com.hisaab.group.GroupDtos.ExpenseView;
 import com.hisaab.group.GroupDtos.GroupDetail;
@@ -26,6 +27,7 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -84,7 +86,8 @@ public class GroupService {
         return buildDetail(group, userId);
     }
 
-    @Transactional(readOnly = true)
+    /** Not read-only: friends added before private links existed get their link here. */
+    @Transactional
     public GroupDetail detail(Long groupId, Long userId) {
         requireMember(groupId, userId);
         return buildDetail(groups.findById(groupId).orElseThrow(), userId);
@@ -115,10 +118,11 @@ public class GroupService {
     }
 
     /**
-     * Adds a friend by name and email (phone optional, only for the WhatsApp invite button).
-     * The spot is reserved for that email. If the person already signs in with Google using it, they are linked
-     * at once (the group shows up for them); otherwise the spot waits until they sign in with Google using it.
-     * Nobody else can take it, and a password account can't take it either, since that never proved the email.
+     * Adds a friend by name plus a phone number or an email (either one).
+     * Every new friend gets a private invite link; whoever opens it (signed in) becomes this friend, once.
+     * With an email, the spot is also reserved for it: if that person already signs in with Google using it,
+     * they are linked at once; otherwise when they first do. A password account never proved its email,
+     * so it doesn't get email-reserved spots (it can still use the private link).
      */
     @Transactional
     public GroupDetail addMember(Long groupId, Long userId, AddMemberRequest request) {
@@ -135,14 +139,21 @@ public class GroupService {
             throw ApiException.badRequest("NAME_TAKEN", "That name is already in the group.");
         }
         GroupMember member = new GroupMember(groupId, name, null, clock.instant());
+        String email = optionalEmail(request.email());
         String phone = normalizePhone(request.phone());
-        reserveFor(member, requireEmail(request.email()), all);
+        requireContact(email, phone);
+        if (email != null) {
+            reserveFor(member, email, all);
+        }
         member.setPhone(phone);
+        if (member.getUserId() == null) {
+            member.setClaimToken(newClaimToken());
+        }
         members.save(member);
         return buildDetail(groups.findById(groupId).orElseThrow(), userId);
     }
 
-    /** Gives an older name-only spot (one nobody has joined yet) an email, so the right person gets it. */
+    /** Gives a spot nobody has joined yet a phone number or an email. */
     @Transactional
     public GroupDetail setMemberContact(Long groupId, Long userId, Long memberId, String rawEmail, String rawPhone) {
         requireMember(groupId, userId);
@@ -152,12 +163,18 @@ public class GroupService {
         if (member.getUserId() != null) {
             throw ApiException.badRequest("MEMBER_JOINED", "This friend has already joined.");
         }
-        String email = requireEmail(rawEmail);
+        String email = optionalEmail(rawEmail);
         String phone = normalizePhone(rawPhone);
-        List<GroupMember> others = members.findByGroupIdOrderByIdAsc(groupId).stream()
-                .filter(m -> !m.getId().equals(memberId))
-                .toList();
-        reserveFor(member, email, others);
+        requireContact(email, phone);
+        if (email != null) {
+            List<GroupMember> others = members.findByGroupIdOrderByIdAsc(groupId).stream()
+                    .filter(m -> !m.getId().equals(memberId))
+                    .toList();
+            reserveFor(member, email, others);
+            if (member.getUserId() != null) {
+                member.setClaimToken(null);
+            }
+        }
         if (phone != null) {
             member.setPhone(phone);
         }
@@ -193,6 +210,7 @@ public class GroupService {
         for (GroupMember spot : members.findByInviteEmailAndUserIdIsNull(email)) {
             if (members.findByGroupIdAndUserId(spot.getGroupId(), userId).isEmpty()) {
                 spot.setUserId(userId);
+                spot.setClaimToken(null);
                 members.flush();
             }
         }
@@ -234,7 +252,7 @@ public class GroupService {
         boolean already = members.findByGroupIdAndUserId(group.getId(), userId).isPresent();
         List<MemberView> open = members.findByGroupIdOrderByIdAsc(group.getId()).stream()
                 .filter(m -> canTake(m, me))
-                .map(m -> new MemberView(m.getId(), m.getDisplayName(), false, false, null, null))
+                .map(m -> new MemberView(m.getId(), m.getDisplayName(), false, false, null, null, null, null))
                 .toList();
         return new InvitePreview(group.getId(), group.getName(), already, open);
     }
@@ -268,6 +286,43 @@ public class GroupService {
         return buildDetail(group, userId);
     }
 
+    /** What a friend sees on opening their private invite link. */
+    @Transactional(readOnly = true)
+    public ClaimPreview claimPreview(String code, Long userId) {
+        GroupMember spot = byClaim(code);
+        if (spot == null) {
+            return new ClaimPreview(null, null, null, false, false);
+        }
+        ExpenseGroup group = groups.findById(spot.getGroupId()).orElseThrow();
+        boolean already = members.findByGroupIdAndUserId(group.getId(), userId).isPresent();
+        return new ClaimPreview(group.getId(), group.getName(), spot.getDisplayName(), already, true);
+    }
+
+    /** Opening the private link makes the signed-in person this friend. The link then stops working. */
+    @Transactional
+    public GroupDetail claim(String code, Long userId) {
+        GroupMember spot = byClaim(code);
+        if (spot == null) {
+            throw ApiException.badRequest("LINK_USED",
+                    "This invite link was already used. Ask your friend to send you a new invite.");
+        }
+        ExpenseGroup group = groups.findById(spot.getGroupId()).orElseThrow();
+        if (members.findByGroupIdAndUserId(group.getId(), userId).isPresent()) {
+            throw ApiException.badRequest("ALREADY_IN_GROUP", "You're already in this group.");
+        }
+        spot.setUserId(userId);
+        spot.setClaimToken(null);
+        members.flush();
+        return buildDetail(group, userId);
+    }
+
+    private GroupMember byClaim(String code) {
+        if (code == null || code.isBlank()) {
+            return null;
+        }
+        return members.findByClaimToken(code.trim()).filter(m -> m.getUserId() == null).orElse(null);
+    }
+
     /** A spot can be taken only by the Google-checked account whose email it was reserved for. */
     private static boolean canTake(GroupMember spot, User me) {
         return spot.getUserId() == null && spot.getInviteEmail() != null && isVerified(me)
@@ -284,10 +339,20 @@ public class GroupService {
         List<GroupMember> all = members.findByGroupIdOrderByIdAsc(group.getId());
         List<Expense> list = expenses.findByGroupIdOrderBySpentOnDescIdDesc(group.getId());
         Long myId = all.stream().filter(m -> userId.equals(m.getUserId())).map(GroupMember::getId).findFirst().orElse(null);
+        Map<Long, String> accountEmails = new HashMap<>();
+        users.findAllById(all.stream().map(GroupMember::getUserId).filter(id -> id != null).toList())
+                .forEach(u -> accountEmails.put(u.getId(), u.getEmail()));
+        for (GroupMember m : all) {
+            if (m.getUserId() == null && m.getClaimToken() == null) {
+                m.setClaimToken(newClaimToken());
+            }
+        }
 
         List<MemberView> memberViews = all.stream()
                 .map(m -> new MemberView(m.getId(), m.getDisplayName(), m.getUserId() != null, m.getId().equals(myId),
-                        m.getUserId() == null ? m.getInviteEmail() : null, m.getUserId() == null ? m.getPhone() : null))
+                        m.getUserId() == null ? m.getInviteEmail() : null, m.getUserId() == null ? m.getPhone() : null,
+                        m.getUserId() == null ? m.getClaimToken() : null,
+                        m.getUserId() == null ? null : accountEmails.get(m.getUserId())))
                 .toList();
         List<ExpenseView> expenseViews = list.stream()
                 .map(e -> new ExpenseView(e.getId(), e.getKind().name(), e.getDescription(), e.getAmountPaise(),
@@ -315,6 +380,18 @@ public class GroupService {
                 .orElseThrow(() -> ApiException.notFound("INVITE_NOT_FOUND", "This invite link is wrong or was reset."));
     }
 
+    private String newClaimToken() {
+        String code;
+        do {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 24; i++) {
+                sb.append(CODE_ALPHABET.charAt(RANDOM.nextInt(CODE_ALPHABET.length())));
+            }
+            code = sb.toString();
+        } while (members.findByClaimToken(code).isPresent());
+        return code;
+    }
+
     private String newInviteCode() {
         String code;
         do {
@@ -335,9 +412,15 @@ public class GroupService {
         return code;
     }
 
-    private static String requireEmail(String raw) {
+    private static void requireContact(String email, String phone) {
+        if (email == null && phone == null) {
+            throw ApiException.badRequest("CONTACT_REQUIRED", "Enter their phone number or email.");
+        }
+    }
+
+    private static String optionalEmail(String raw) {
         if (raw == null || raw.isBlank()) {
-            throw ApiException.badRequest("EMAIL_REQUIRED", "Enter their email, so only they can join as this person.");
+            return null;
         }
         String email = raw.trim().toLowerCase(Locale.ROOT);
         if (!EMAIL.matcher(email).matches()) {
