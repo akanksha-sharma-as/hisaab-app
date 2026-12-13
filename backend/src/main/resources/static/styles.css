@@ -72,3 +72,5 @@ h2{font-size:24px;margin:0 0 14px}h3{font:600 14px Inter;color:var(--mute);margi
 .tag{white-space:nowrap}
 .gbtn{max-width:420px;min-height:44px;margin:4px 0 6px}
 .or{max-width:420px;text-align:center;color:var(--muted,#6b7280);font-size:14px;margin:6px 0 10px}
+.legal{text-align:center;margin-top:18px}.legal a{color:var(--mute)}
+.doc h1{font-size:clamp(28px,6vw,38px);margin:16px 0 4px}.doc h2{font-size:20px;margin:24px 0 6px}.doc ul{padding-left:20px}.doc li{margin:6px 0}.doc a{color:var(--gd)}

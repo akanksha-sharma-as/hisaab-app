@@ -162,7 +162,7 @@ ${reg ? '<label>Your name<input name="name" required maxlength="60" autocomplete
 <p class="err" id="err">${esc(note)}</p>
 <button class="btn wide">${reg ? 'Create account' : 'Log in'}</button>
 <button type="button" class="link" data-a="authMode">${reg ? 'Already have an account? Log in' : 'New here? Create an account'}</button>
-</form></section>`;
+</form><p class="hint legal"><a href="/privacy.html">Privacy policy</a></p></section>`;
   }
 
   function homeView() {
