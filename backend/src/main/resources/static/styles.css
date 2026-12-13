@@ -1,4 +1,4 @@
-/* Evenwise — white, ink, signal green; red only when you owe. Space Grotesk for numbers and titles, Inter for text. */
+/* ContriBox — white, ink, signal green; red only when you owe. Space Grotesk for numbers and titles, Inter for text. */
 :root{color-scheme:light dark;--bg:#fff;--ink:#0b0b10;--mute:#5b6168;--line:#e3e7ea;--mist:#eafaf2;--g:#00a862;--gd:#007a47;--r:#c4362e;--card:#fff}
 @media(prefers-color-scheme:dark){:root{--bg:#07130d;--ink:#e9f5ee;--mute:#9fb3a7;--line:#1d3227;--mist:#0e2619;--gd:#3fd18f;--r:#ff8a80;--card:#0b1c13}}
 *{box-sizing:border-box;min-width:0}

@@ -1,7 +1,7 @@
-// Lets phones install Evenwise as an app and open it even on a weak connection.
+// Lets phones install ContriBox as an app and open it even on a weak connection.
 // App files: try the network first (so updates show up), fall back to the saved copy.
 // /api calls are never cached: money data must always be fresh.
-const CACHE = 'hisaab-v5';
+const CACHE = 'hisaab-v6';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest', '/icons/icon-192.png'];
 
 self.addEventListener('install', event => {
