@@ -33,7 +33,7 @@
 
 ## Done (13 Dec 2026, final name)
 
-- **Renamed to ContriBox** ("contri" = everyone chips in). ContriBox turned out to be taken (evenwise.app and an
+- **Renamed to ContriBox** ("contri" = everyone chips in). Evenwise turned out to be taken (evenwise.app and an
   App Store app). ContriBox was checked on Google Play, the App Store, contribox.com and contribox.app, and no app or
   live site uses it. Same screens changed as before; the service worker cache is now `hisaab-v6`.
   Code, packages and database still say `hisaab`. Note: an existing split app called "Contri" shows up near it in store searches.
