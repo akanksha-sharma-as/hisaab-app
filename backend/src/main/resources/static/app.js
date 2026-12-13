@@ -19,7 +19,7 @@
   let invite = null;      // preview of an invite link
   let tab = 'exp';
   let authMode = 'login';
-  let googleId = null;    // set when the server has Google sign-in switched on
+  let googleId = store.get('hisaab-gid');    // set when the server has Google sign-in switched on (remembered from last visit)
   let note = '';
   let busyTimer = null;
 
@@ -87,21 +87,53 @@
   }
 
   // ---------- Sign in with Google ----------
-  async function loadGoogle() {
-    try { googleId = (await (await fetch('/api/auth/config')).json()).googleClientId || null; } catch (e) { googleId = null; }
-    if (!googleId) return;
-    const s = document.createElement('script');
-    s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
-    s.onload = () => {
-      google.accounts.id.initialize({ client_id: googleId, callback: onGoogle });
-      if (!token) render();
-    };
-    document.head.appendChild(s);
+  // The Google script starts loading right away when we already know Google sign-in is on,
+  // and the button's space is held by a placeholder until Google's own button has fully drawn,
+  // so the page never shows a half-styled (huge) Google logo.
+  let googleReady = null;
+  function fetchGoogleScript() {
+    if (googleReady) return googleReady;
+    googleReady = new Promise(done => {
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+      s.onload = done; s.onerror = done;
+      document.head.appendChild(s);
+    });
+    return googleReady;
   }
+  let googleOn = false;
+  async function loadGoogle() {
+    if (googleId) fetchGoogleScript();
+    const before = googleId;
+    try { googleId = (await (await fetch('/api/auth/config')).json()).googleClientId || null; } catch (e) { /* offline: keep what we knew */ }
+    store.set('hisaab-gid', googleId);
+    if (!token && before !== googleId) render();
+    if (!googleId) return;
+    await fetchGoogleScript();
+    if (!window.google?.accounts?.id) return;
+    google.accounts.id.initialize({ client_id: googleId, callback: onGoogle });
+    googleOn = true;
+    if (!token) drawGoogle();
+  }
+  const darkMode = window.matchMedia('(prefers-color-scheme: dark)');
+  darkMode.addEventListener?.('change', () => { if (!token) drawGoogle(); });
   function drawGoogle() {
     const el = document.getElementById('gbtn');
-    if (!el || !window.google?.accounts?.id) return;
-    google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', width: Math.min(el.clientWidth || 320, 400) });
+    if (!el || !googleOn) return;
+    const box = el.querySelector('.gsi');
+    el.classList.remove('ready');
+    box.innerHTML = '';
+    let shown = false;
+    const show = () => { if (!shown) { shown = true; el.classList.add('ready'); } };
+    const hook = () => { const f = box.querySelector('iframe'); if (f) { f.addEventListener('load', show, { once: true }); return true; } return false; };
+    const mo = new MutationObserver(() => { if (hook()) mo.disconnect(); });
+    mo.observe(box, { childList: true, subtree: true });
+    google.accounts.id.renderButton(box, {
+      type: 'standard', theme: darkMode.matches ? 'filled_black' : 'outline', size: 'large',
+      text: 'continue_with', shape: 'pill', logo_alignment: 'left', width: Math.min(el.clientWidth || 320, 400)
+    });
+    if (hook()) mo.disconnect();
+    setTimeout(() => { mo.disconnect(); show(); }, 6000);
   }
   async function onGoogle(resp) {
     try {
@@ -155,7 +187,7 @@
     const joining = r.name === 'join';
     const reg = authMode === 'register';
     return `<section class="hero"><h1>${joining ? 'You’re invited to a group.' : 'Split bills with your friends.'}</h1><p>${joining ? 'Log in or make an account to join it.' : 'No ads, no limits. Make a group, add what you spend, see who owes whom.'}</p></section>
-<section class="auth">${googleId ? '<div id="gbtn" class="gbtn"></div><p class="or">or use email</p>' : ''}<form id="authF" autocomplete="on">
+<section class="auth">${googleId ? '<div id="gbtn" class="gbtn"><div class="gsi"></div></div><p class="or">or use email</p>' : ''}<form id="authF" autocomplete="on">
 ${reg ? '<label>Your name<input name="name" required maxlength="60" autocomplete="name" placeholder="How friends know you"></label>' : ''}
 <label>Email<input name="email" type="email" required autocomplete="email"></label>
 <label>Password<input name="password" type="password" required minlength="${reg ? 8 : 1}" maxlength="72" autocomplete="${reg ? 'new-password' : 'current-password'}"${reg ? ' placeholder="At least 8 characters"' : ''}></label>
