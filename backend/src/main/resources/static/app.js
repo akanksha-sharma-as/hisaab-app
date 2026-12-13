@@ -1,5 +1,5 @@
 'use strict';
-// Chill Bill web app. Talks to the Spring Boot API on the same server. Money is always in paise.
+// Evenwise web app. Talks to the Spring Boot API on the same server. Money is always in paise.
 (() => {
   const $ = s => document.querySelector(s);
   const app = $('#app'), top = $('#top'), sheet = $('#sheet'), panel = $('#panel'), toastEl = $('#toast');
@@ -141,12 +141,12 @@
   // ---------- rendering ----------
   function render() {
     const r = route();
-    if (!token) { top.innerHTML = '<span class="logo"><i>₹</i>Chill Bill</span>'; app.innerHTML = authView(r); drawGoogle(); return; }
+    if (!token) { top.innerHTML = '<span class="logo"><i>₹</i>Evenwise</span>'; app.innerHTML = authView(r); drawGoogle(); return; }
     if (r.name === 'group') {
       top.innerHTML = `<button class="back" data-a="home" aria-label="Back to groups">‹</button><span class="ttl">${esc(group?.name || 'Group')}</span>${group ? '<button class="btn ghost sm" data-a="settings">Edit</button>' : ''}`;
       app.innerHTML = groupView();
     } else {
-      top.innerHTML = `<span class="logo"><i>₹</i>Chill Bill</span><button class="btn ghost sm" data-a="account">${esc(initial(me?.name))}</button>`;
+      top.innerHTML = `<span class="logo"><i>₹</i>Evenwise</span><button class="btn ghost sm" data-a="account">${esc(initial(me?.name))}</button>`;
       app.innerHTML = r.name === 'join' ? joinView() : homeView();
     }
   }
@@ -222,12 +222,12 @@ ${reg ? '<label>Your name<input name="name" required maxlength="60" autocomplete
         : '<div class="empty">Everyone is settled up.</div>';
     } else {
       const link = location.origin + '/#join-' + g.inviteCode;
-      const wa = 'https://wa.me/?text=' + encodeURIComponent(`Join our "${g.name}" group on Chill Bill to split expenses: ${link}`);
+      const wa = 'https://wa.me/?text=' + encodeURIComponent(`Join our "${g.name}" group on Evenwise to split expenses: ${link}`);
       h += `<div class="invite"><b>Invite friends</b><small class="mute"> · anyone with this link can join</small><code>${esc(link)}</code><div class="btns"><button class="btn sm" data-a="copyLink">Copy link</button><a class="btn ghost sm" href="${esc(wa)}" target="_blank" rel="noopener">Share on WhatsApp</a><button class="btn ghost sm" data-a="resetLink">New link</button></div></div>`;
       h += '<h3>Members</h3><ul class="list">' + g.members.map(m => {
         const tag = m.me ? '<span class="tag">you</span>' : m.joined ? '<span class="tag">joined</span>' : '<span class="tag off">not joined</span>';
         const sub = m.invitedEmail ? `<small>waiting for ${esc(m.invitedEmail)}</small>` : '';
-        const waOne = m.phone ? `<a class="btn ghost sm" href="https://wa.me/${esc(m.phone)}?text=${encodeURIComponent(`Hi ${m.name}! Join our "${g.name}" group on Chill Bill to split expenses: ${link}`)}" target="_blank" rel="noopener">WhatsApp</a>` : '';
+        const waOne = m.phone ? `<a class="btn ghost sm" href="https://wa.me/${esc(m.phone)}?text=${encodeURIComponent(`Hi ${m.name}! Join our "${g.name}" group on Evenwise to split expenses: ${link}`)}" target="_blank" rel="noopener">WhatsApp</a>` : '';
         const rm = !m.joined ? `<button class="btn ghost sm danger" data-a="rmMem" data-id="${Number(m.id)}" aria-label="Remove ${esc(m.name)}">Remove</button>` : '';
         return `<li class="row still"><span class="av">${esc(initial(m.name))}</span><span class="grow"><b>${esc(m.name)}${tag}</b>${sub}</span><span class="rowbtns">${waOne}${rm}</span></li>`;
       }).join('') + '</ul>';
@@ -316,7 +316,7 @@ ${ms.map(m => `<div class="srow"><label class="chk"><input type="checkbox" name=
     openSheet(e ? 'Edit payment' : 'Record a payment', `<form id="payF" data-id="${e ? Number(e.id) : ''}">
 <div class="two"><label>Who paid<select name="from">${opts(from)}</select></label><label>To whom<select name="to">${opts(to)}</select></label></div>
 <div class="two"><label>Amount (${esc(group.currency)})<input name="amount" inputmode="decimal" required value="${fmtIn(amt)}" placeholder="0.00"></label><label>Date<input type="date" name="date" value="${esc(e?.spentOn || today())}"></label></div>
-<p class="hint">This only records that money changed hands (UPI, cash…). Chill Bill never moves money.</p>
+<p class="hint">This only records that money changed hands (UPI, cash…). Evenwise never moves money.</p>
 <p class="err" id="err"></p><div class="actions">${e ? '<button type="button" class="btn ghost danger" data-a="delExp">Delete</button>' : ''}<button class="btn">Save payment</button></div></form>`);
   }
 
@@ -333,13 +333,13 @@ ${g ? '' : '<label>Friends, one per line (optional)<textarea name="others" place
 <label>Name<input name="name" required maxlength="40" placeholder="How the group knows them"></label>
 <label>Email (optional)<input name="email" type="email" maxlength="254" autocomplete="off" placeholder="Links them automatically"></label>
 <label>Phone (optional)<input name="phone" type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="For a WhatsApp invite, e.g. 98765 43210"></label>
-<p class="hint">If they already use Chill Bill with that email, the group shows up for them right away. If not, it will once they sign up with it.</p>
+<p class="hint">If they already use Evenwise with that email, the group shows up for them right away. If not, it will once they sign up with it.</p>
 <p class="err" id="err"></p><div class="actions"><button class="btn">Add friend</button></div></form>`);
   }
 
   function accountSheet() {
     openSheet('Account', `<p><b>${esc(me?.name)}</b><br><span class="mute">${esc(me?.email)}</span></p>
-<p class="hint">To install Chill Bill: on Android, open the browser menu and tap “Install app” or “Add to Home screen”. On iPhone, tap Share in Safari, then “Add to Home Screen”.</p>
+<p class="hint">To install Evenwise: on Android, open the browser menu and tap “Install app” or “Add to Home screen”. On iPhone, tap Share in Safari, then “Add to Home Screen”.</p>
 <div class="actions"><button class="btn ghost danger" data-a="logout">Log out</button></div>`);
   }
 

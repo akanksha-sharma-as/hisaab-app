@@ -1,4 +1,4 @@
-# Chill Bill — progress (code name: hisaab)
+# Evenwise — progress (code name: hisaab)
 
 ## Done (1 Dec 2026)
 
@@ -31,6 +31,12 @@
   help hints and /api/status. Code, packages, database names and the repo still say `hisaab`.
   The service worker cache was bumped so phones pick up the new name.
 
+## Done (13 Dec 2026, final name)
+
+- **Renamed to Evenwise.** Chill Bill was already used by another app (Play Store and chillbills.in).
+  Evenwise was checked on Google Play and the web and no app uses it. Same screens changed as the
+  Chill Bill rename; the service worker cache is now `hisaab-v5`. Code, packages and database still say `hisaab`.
+
 ## Not checked yet
 
 - The Java code was written in a workspace that could not download libraries, so **the first compile is in GitHub Actions**. Check the Actions tab after each push.
@@ -38,7 +44,7 @@
 
 ## Deploy steps
 
-1. **Database (Neon):** create a database for Chill Bill (a new project, or a new database inside an existing project).
+1. **Database (Neon):** create a database for Evenwise (a new project, or a new database inside an existing project).
    Copy the connection details. Use the JDBC form:
    `DB_URL = jdbc:postgresql://<host>/<database>?sslmode=require`, plus `DB_USERNAME` and `DB_PASSWORD`.
 2. **Server (Render):** New → Web Service → connect this repo.
@@ -53,8 +59,8 @@
 
 Do this after Render gives you the app's address (`https://<your-service>.onrender.com`).
 
-1. Go to console.cloud.google.com, signed in with the Chill Bill email. Create a project called Chill Bill.
-2. **Google Auth Platform → Branding** (older screens call it "OAuth consent screen"): app name Chill Bill,
+1. Go to console.cloud.google.com, signed in with the Evenwise email. Create a project called Evenwise.
+2. **Google Auth Platform → Branding** (older screens call it "OAuth consent screen"): app name Evenwise,
    your support email, audience **External**. Only the basic scopes are used (email, profile), so no review should be needed.
 3. **Audience:** press **Publish app** so any Gmail can sign in. While it says "Testing", only the test users you list can.
 4. **Clients → Create client → Web application.** Under **Authorized JavaScript origins** add
@@ -70,7 +76,7 @@ If a friend opens the invite inside an app's built-in browser and Google refuses
 
 - Render's free server sleeps after ~15 idle minutes; the first open after that takes about a minute.
   BookDhara already uses a keep-awake ping. Keeping two free services awake all month may go over
-  Render's free hours on one account, so Chill Bill is left to sleep for now (or use a separate Render account).
+  Render's free hours on one account, so Evenwise is left to sleep for now (or use a separate Render account).
 
 ## Next ideas
 

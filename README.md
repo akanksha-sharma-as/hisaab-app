@@ -1,4 +1,4 @@
-# Chill Bill
+# Evenwise
 
 Split bills with friends. No ads, no fees. A small Splitwise-style app for our friend group.
 
