@@ -1,24 +1,24 @@
-/* ContriBox — white, ink, signal green; red only when you owe. Space Grotesk for numbers and titles, Inter for text. */
-:root{color-scheme:light dark;--bg:#fff;--ink:#0b0b10;--mute:#5b6168;--line:#e3e7ea;--mist:#eafaf2;--g:#00a862;--gd:#007a47;--r:#c4362e;--card:#fff}
-@media(prefers-color-scheme:dark){:root{--bg:#07130d;--ink:#e9f5ee;--mute:#9fb3a7;--line:#1d3227;--mist:#0e2619;--gd:#3fd18f;--r:#ff8a80;--card:#0b1c13}}
+/* ContriBox — soft lavender on calm white or deep plum; a gentle rose only when you owe. Space Grotesk for numbers and titles, Inter for text. */
+:root{color-scheme:light dark;--bg:#fbfaff;--ink:#1d1a2e;--mute:#6b6684;--line:#e6e2f5;--mist:#f0edfd;--g:#6d5fd6;--gd:#5446c0;--on:#fff;--r:#c2415b;--card:#fff;--hero:#ece8fd;--sub:#4b4570;--owe:#fde8ec}
+@media(prefers-color-scheme:dark){:root{--bg:#17151f;--ink:#ece9fb;--mute:#a9a3c7;--line:#2c2840;--mist:#241f36;--g:#9b8cf0;--gd:#b7abff;--on:#17151f;--r:#ff8fa3;--card:#1f1c2b;--hero:#262138;--sub:#c9c2ec;--owe:#3a1f28}}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 h1,h2,.big,.logo{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
 .top{position:sticky;top:0;z-index:5;min-height:56px;padding:env(safe-area-inset-top) max(4vw,14px) 0;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
 .logo{font-size:20px;color:var(--ink);text-decoration:none;display:flex;gap:8px;align-items:center;flex:1}
-.logo i{width:28px;height:28px;border-radius:8px;background:var(--g);display:inline-grid;place-items:center;color:#fff;font-style:normal;font-size:16px}
+.logo i{width:28px;height:28px;border-radius:8px;background:var(--g);display:inline-grid;place-items:center;color:var(--on);font-style:normal;font-size:16px}
 .back{font:600 24px Inter;background:none;border:0;color:var(--ink);width:44px;height:44px;cursor:pointer;margin-left:-10px}
 .ttl{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 main{max-width:680px;margin:0 auto}
-.hero{background:var(--g);color:#fff;padding:26px max(5vw,18px) 24px}
-.hero.owe{background:#c4362e}
+.hero{background:var(--hero);color:var(--ink);padding:26px max(5vw,20px) 24px;margin:14px max(4vw,14px) 0;border-radius:22px}
+.hero.owe{background:var(--owe)}.hero.owe .big{color:var(--r)}
 .hero h1{font-size:clamp(30px,7vw,44px);line-height:1.05;margin:0 0 8px;text-wrap:balance}
-.hero p{margin:0 0 16px;max-width:34em}
+.hero p{margin:0 0 16px;max-width:34em;color:var(--sub)}
 .big{font-size:clamp(40px,12vw,60px);line-height:1;margin:4px 0 6px;font-variant-numeric:tabular-nums}
 .wrap{padding:8px max(5vw,16px) 120px}
-.btn{font:600 16px Inter;min-height:44px;padding:10px 18px;border-radius:12px;border:0;background:var(--g);color:#fff;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn{font:600 16px Inter;min-height:44px;padding:10px 18px;border-radius:12px;border:0;background:var(--g);color:var(--on);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .btn:disabled{opacity:.6}
-.btn.light{background:#fff;color:#0b0b10}.btn.ghost{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.btn.light{background:var(--g);color:var(--on)}.btn.ghost{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 .btn.danger{color:var(--r)}.btn.sm{min-height:36px;padding:6px 12px;font-size:14px}.btn.wide{width:100%}
 :focus-visible{outline:3px solid var(--g);outline-offset:2px}
 .tabs{display:flex;border-bottom:1px solid var(--line);position:sticky;top:calc(56px + env(safe-area-inset-top));background:var(--bg);z-index:4}
