@@ -1,8 +1,8 @@
 // Lets phones install ContriBox as an app and open it even on a weak connection.
 // App files: try the network first (so updates show up), fall back to the saved copy.
 // /api calls are never cached: money data must always be fresh.
-const CACHE = 'hisaab-v12';
-const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest', '/icons/icon-192.png'];
+const CACHE = 'hisaab-v13';
+const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/voice-entry.js', '/voice-split.js', '/manifest.webmanifest', '/icons/icon-192.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));

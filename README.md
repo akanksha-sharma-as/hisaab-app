@@ -13,6 +13,7 @@ The app was first called Hisaab, so the code, packages and repo still use `hisaa
 - Sign in with Google (when `GOOGLE_CLIENT_ID` is set), or email + password accounts (passwords stored as BCrypt hashes; 5 wrong tries lock that email for 15 min)
 - Groups with an invite link (share on WhatsApp); friends claim their name when they join
 - Expenses split equally or by exact amounts; edit and delete
+- Voice entry: tap 🎤 on Add expense and say it ("Rahul paid 1200 for dinner with Priya and me"); it fills the form as a draft, you check and tap Save. Uses the browser's own speech service (free, no key); parsing runs on the phone (`voice-entry.js`, shared with Gullak, and `voice-split.js` for names)
 - Live balances and the simplest way to settle up; record UPI/cash payments
 - All money stored in paise, so totals never have rounding errors
 

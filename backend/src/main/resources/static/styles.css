@@ -80,3 +80,8 @@ h2{font-size:24px;margin:0 0 14px}h3{font:600 14px Inter;color:var(--mute);margi
 .or{max-width:400px;text-align:center;color:var(--mute);font-size:14px;margin:8px auto 12px}
 .legal{text-align:center;margin-top:18px}.legal a{color:var(--mute)}
 .doc h1{font-size:clamp(28px,6vw,38px);margin:16px 0 4px}.doc h2{font-size:20px;margin:24px 0 6px}.doc ul{padding-left:20px}.doc li{margin:6px 0}.doc a{color:var(--gd)}
+.voice{display:flex;gap:8px;align-items:center}.voice input{margin:0;flex:1}
+.mic,.vlang{flex:none;min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--mist);color:var(--gd);font:600 15px Inter;cursor:pointer}
+.mic{font-size:20px}.mic.on{background:var(--g);color:var(--on);border-color:var(--g);animation:glow .8s ease-in-out infinite alternate}
+.vmsg{margin:6px 0 14px}
+@media(prefers-reduced-motion:reduce){.mic.on{animation:none}}

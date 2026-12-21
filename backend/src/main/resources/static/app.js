@@ -336,7 +336,7 @@ ${reg ? '<label>Your name<input name="name" required maxlength="60" autocomplete
     panel.innerHTML = `<div class="phead"><h2>${esc(title)}</h2><button class="btn ghost sm" data-a="close">Close</button></div>${body}`;
     sheet.hidden = false;
   }
-  function closeSheet() { sheet.hidden = true; panel.innerHTML = ''; }
+  function closeSheet() { vStop(); clearTimeout(vTimer); sheet.hidden = true; panel.innerHTML = ''; }
   const opts = sel => group.members.map(m => `<option value="${Number(m.id)}"${m.id === sel ? ' selected' : ''}>${esc(m.name)}${m.me ? ' (you)' : ''}</option>`).join('');
 
   function expenseForm(e) {
@@ -344,7 +344,8 @@ ${reg ? '<label>Your name<input name="name" required maxlength="60" autocomplete
     const x = e || { description: '', amountPaise: 0, paidBy: my, splits: null, spentOn: today(), splitMode: 'EQUAL' };
     const exact = x.splitMode === 'EXACT';
     const inc = x.splits ? Object.keys(x.splits).map(Number) : ms.map(m => m.id);
-    openSheet(e ? 'Edit expense' : 'Add expense', `<form id="expF" data-id="${e ? Number(e.id) : ''}">
+    const voice = e ? '' : `<div class="voice"><button type="button" class="mic" data-a="mic" aria-label="Speak the expense">🎤</button><input id="vText" type="text" maxlength="300" enterkeyhint="done" autocomplete="off" aria-label="Say or type the expense" placeholder="Rahul paid 1200 for dinner"><button type="button" class="vlang" data-a="vlang" aria-label="Voice language">${vLang === 'hi-IN' ? 'हिं' : 'EN'}</button></div><p class="hint vmsg" id="vMsg">Tap 🎤 and say how much, what for, who paid and who it’s split with.</p>`;
+    openSheet(e ? 'Edit expense' : 'Add expense', `${voice}<form id="expF" data-id="${e ? Number(e.id) : ''}">
 <label>What was it for?<input name="desc" required maxlength="80" value="${esc(x.description)}" placeholder="e.g. Dinner, cab, groceries"></label>
 <div class="two"><label>Amount (${esc(group.currency)})<input name="amount" inputmode="decimal" required value="${fmtIn(x.amountPaise)}" placeholder="0.00"></label><label>Date<input type="date" name="date" value="${esc(x.spentOn)}"></label></div>
 <label>Paid by<select name="paidBy">${opts(x.paidBy)}</select></label>
@@ -354,6 +355,56 @@ ${ms.map(m => `<div class="srow"><label class="chk"><input type="checkbox" name=
 <p class="err" id="err"></p>
 <div class="actions">${e ? '<button type="button" class="btn ghost danger" data-a="delExp">Delete</button>' : ''}<button class="btn">Save</button></div></form>`);
     updSplit();
+  }
+
+  // ---------- voice entry ----------
+  // Speaking (or typing) one line fills the Add expense form as a draft. Only Save saves.
+  let vRec = null, vTimer = null, vLang = store.get('contribox-voice-lang') === 'hi-IN' ? 'hi-IN' : 'en-IN';
+  function vMsg(t) { const m = $('#vMsg'); if (m) m.textContent = t || ''; }
+  function vStop() {
+    if (vRec) { const r = vRec; vRec = null; r.stop(); }
+    const b = $('.mic'); if (b) { b.classList.remove('on'); b.setAttribute('aria-label', 'Speak the expense'); }
+  }
+  function vFill(text) {
+    const f = $('#expF'); if (!f || !group) return;
+    if (!text) { vMsg('I didn’t hear anything. Tap 🎤 and try again, or type it.'); return; }
+    if (!window.VoiceSplit) { vMsg('Voice isn’t ready. Reload the page and try again.'); return; }
+    const p = window.VoiceSplit.read(text, group.members, group.myMemberId, new Date());
+    const C = group.currency;
+    if (p.amt) f.amount.value = String(p.amt);
+    if (p.note) f.desc.value = p.note.slice(0, 80);
+    f.date.value = p.date || today();
+    f.paidBy.value = String(p.payer);
+    f.querySelector('input[name=mode][value=EQUAL]').checked = true;
+    f.querySelectorAll('input[name=inc]').forEach(c => { c.checked = !p.people || p.people.includes(Number(c.value)); });
+    f.querySelectorAll('.ex').forEach(i => { i.value = ''; });
+    updSplit();
+    const k = p.people ? p.people.length : group.members.length;
+    let t;
+    if (!p.amt) t = 'I didn’t catch an amount. Type it in the Amount box.';
+    else if (!p.note) t = `${money(Math.round(p.amt * 100), C)}, paid by ${mname(p.payer)}. Add what it was for, then tap Save.`;
+    else t = `${money(Math.round(p.amt * 100), C)} for ${p.note}, paid by ${mname(p.payer)}, split equally between ${k === group.members.length ? 'everyone' : k + (k > 1 ? ' people' : ' person')}. Check it, then tap Save.`;
+    if (p.amt && p.amounts > 1) t = `I heard more than one amount and used ${money(Math.round(p.amt * 100), C)}. ` + t;
+    vMsg(t);
+  }
+  function vListen(btn) {
+    if (vRec) { vRec.stop(); return; } // stop early; what was heard still fills the draft
+    const V = window.VoiceEntry;
+    if (!V || !V.supported()) { vMsg('This browser can’t listen here. Tap the box, then the 🎤 on your keyboard, and speak.'); $('#vText')?.focus(); return; }
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    const job = { h: null, stop() { if (job.h) job.h.stop(); } }; vRec = job;
+    btn.classList.add('on'); btn.setAttribute('aria-label', 'Stop listening'); vMsg('Listening…');
+    const box = $('#vText'); if (box) box.value = '';
+    job.h = V.listen({
+      lang: vLang,
+      onText(t) { if (vRec === job && $('#vText')) $('#vText').value = t; },
+      onEnd(t) { if (vRec !== job) return; vRec = null; vStop(); vFill(t); },
+      onError(c) {
+        if (vRec !== job) return; vRec = null; vStop();
+        vMsg(c === 'not-allowed' || c === 'service-not-allowed' ? 'The mic is blocked for this site. Allow it in your browser settings, or type in the box (your keyboard’s 🎤 works too).'
+          : c === 'network' ? 'Voice needs internet. Type it in the box instead.' : 'Couldn’t listen just now. Tap 🎤 to try again, or type it.');
+      }
+    });
   }
 
   // Preview of each person's share, using the same rule as the server (leftover paise to the first people).
@@ -466,6 +517,12 @@ ${g ? '' : '<p class="hint">You’re added automatically. After this, add friend
     }
     else if (a === 'settings' && group) groupForm(group);
     else if (a === 'addExp') expenseForm();
+    else if (a === 'mic') vListen(b);
+    else if (a === 'vlang') {
+      vStop(); vLang = vLang === 'hi-IN' ? 'en-IN' : 'hi-IN'; store.set('contribox-voice-lang', vLang);
+      b.textContent = vLang === 'hi-IN' ? 'हिं' : 'EN';
+      vMsg(vLang === 'hi-IN' ? 'Listening in Hindi now. Names may not match in Hindi script, so check Paid by.' : 'Listening in English (India) now.');
+    }
     else if (a === 'pay') payForm(Number(b.dataset.f) || null, Number(b.dataset.t) || null, Number(b.dataset.amt) || 0);
     else if (a === 'editExp') {
       const e = group.expenses.find(x => x.id === Number(b.dataset.id)); if (!e) return;
@@ -499,12 +556,21 @@ ${g ? '' : '<p class="hint">You’re added automatically. After this, add friend
   });
 
   document.addEventListener('input', ev => {
+    if (ev.target.id === 'vText') {
+      clearTimeout(vTimer); const t = ev.target.value.trim();
+      if (t && !vRec) vTimer = setTimeout(() => vFill(t), 600);
+      return;
+    }
     if (!ev.target.closest('#expF')) return;
     if (ev.target.classList.contains('ex') && ev.target.value) ev.target.closest('.srow').querySelector('input[name=inc]').checked = true;
     updSplit();
   });
   document.addEventListener('change', ev => { if (ev.target.closest('#expF')) updSplit(); });
-  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !sheet.hidden) closeSheet(); });
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && !sheet.hidden) closeSheet();
+    // Enter in the voice box only fills the draft; it never saves.
+    if (ev.key === 'Enter' && ev.target.id === 'vText') { ev.preventDefault(); clearTimeout(vTimer); vFill(ev.target.value.trim()); ev.target.blur(); }
+  });
 
   document.addEventListener('submit', async ev => {
     ev.preventDefault();
