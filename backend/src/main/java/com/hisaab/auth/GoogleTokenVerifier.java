@@ -27,7 +27,11 @@ public class GoogleTokenVerifier {
     private static final String GOOGLE_KEYS = "https://www.googleapis.com/oauth2/v3/certs";
     private static final Set<String> GOOGLE_ISSUERS = Set.of("https://accounts.google.com", "accounts.google.com");
 
-    public record GoogleUser(String sub, String email, String name) {
+    /** nonce is the random value the web app gave Google before a full-page sign-in (may be null). */
+    public record GoogleUser(String sub, String email, String name, String nonce) {
+        public GoogleUser(String sub, String email, String name) {
+            this(sub, email, name, null);
+        }
     }
 
     private final String clientId;
@@ -59,7 +63,7 @@ public class GoogleTokenVerifier {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "GOOGLE_EMAIL",
                     "Your Google account needs a verified email to sign in.");
         }
-        return new GoogleUser(jwt.getSubject(), email, jwt.getClaimAsString("name"));
+        return new GoogleUser(jwt.getSubject(), email, jwt.getClaimAsString("name"), jwt.getClaimAsString("nonce"));
     }
 
     private JwtDecoder decoder() {

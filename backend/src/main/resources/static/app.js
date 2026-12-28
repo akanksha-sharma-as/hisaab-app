@@ -127,6 +127,8 @@
     return googleReady;
   }
   let googleOn = false;
+  // True in the app added to an iPhone or iPad home screen.
+  const fullPageGoogle = window.navigator.standalone === true;
   async function loadGoogle() {
     if (googleId) fetchGoogleScript();
     const before = googleId;
@@ -136,7 +138,17 @@
     if (!googleId) return;
     await fetchGoogleScript();
     if (!window.google?.accounts?.id) return;
-    google.accounts.id.initialize({ client_id: googleId, callback: onGoogle });
+    if (fullPageGoogle) {
+      // Home-screen app on iPhone: Google's pop-up would open in a separate browser app and fail
+      // ("400. That's an error"), so Google takes over this page instead and posts the sign-in
+      // back to the server. The nonce cookie lets the server check it was started from here.
+      const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+      document.cookie = `cb_gnonce=${nonce}; Path=/api/auth/google; Max-Age=900; Secure; SameSite=None`;
+      google.accounts.id.initialize({ client_id: googleId, callback: onGoogle, ux_mode: 'redirect',
+        login_uri: location.origin + '/api/auth/google/redirect', nonce });
+    } else {
+      google.accounts.id.initialize({ client_id: googleId, callback: onGoogle });
+    }
     googleOn = true;
     if (!token) drawGoogle();
   }
@@ -153,6 +165,8 @@
     const hook = () => { const f = box.querySelector('iframe'); if (f) { f.addEventListener('load', show, { once: true }); return true; } return false; };
     const mo = new MutationObserver(() => { if (hook()) mo.disconnect(); });
     mo.observe(box, { childList: true, subtree: true });
+    // A full-page sign-in leaves this page, so remember where to come back to (like an invite link).
+    if (fullPageGoogle) store.set('hisaab-after-google', location.hash);
     google.accounts.id.renderButton(box, {
       type: 'standard', theme: darkMode.matches ? 'filled_black' : 'outline', size: 'large',
       text: 'continue_with', shape: 'pill', logo_alignment: 'left', width: Math.min(el.clientWidth || 320, 400)
@@ -165,6 +179,23 @@
       saveLogin(await api('/api/auth/google', { method: 'POST', body: { credential: resp.credential } }));
       load();
     } catch (e) { note = e.message; render(); }
+  }
+
+  // Back from a full-page Google sign-in: the server sent us to "#gdone-CODE" (or "#gfail").
+  async function finishGoogleRedirect() {
+    const h = location.hash.slice(1);
+    if (!h.startsWith('gdone-') && h !== 'gfail') return false;
+    const back = store.get('hisaab-after-google') || '';
+    store.set('hisaab-after-google', null);
+    history.replaceState(null, '', location.pathname + location.search + back);
+    if (h === 'gfail') {
+      note = 'Google sign-in didn\'t finish. Please try again, or use email and password.';
+      return false;
+    }
+    try {
+      saveLogin(await api('/api/auth/google/handoff', { method: 'POST', body: { code: h.slice(6) } }));
+    } catch (e) { note = e.message; }
+    return true;
   }
 
   // ---------- routing ----------
@@ -638,5 +669,5 @@ ${g ? '' : '<p class="hint">You’re added automatically. After this, add friend
     window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { /* app still works without it */ }); });
   }
   loadGoogle();
-  load();
+  finishGoogleRedirect().then(() => (token ? load() : render()), load);
 })();

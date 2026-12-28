@@ -37,7 +37,7 @@ public class SecurityConfig {
                                 + "font-src https://fonts.gstatic.com; frame-ancestors 'none'")))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/status", "/api/auth/register", "/api/auth/login",
-                                "/api/auth/google", "/api/auth/config",
+                                "/api/auth/google", "/api/auth/google/redirect", "/api/auth/google/handoff", "/api/auth/config",
                                 "/actuator/health").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         // Everything else is the web app's static files.

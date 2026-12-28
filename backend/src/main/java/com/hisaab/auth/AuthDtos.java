@@ -22,6 +22,10 @@ public final class AuthDtos {
     public record GoogleLoginRequest(@NotBlank @Size(max = 4096) String credential) {
     }
 
+    /** The one-time code from "/#gdone-CODE" after a full-page Google sign-in. */
+    public record GoogleHandoffRequest(@NotBlank @Size(max = 100) String code) {
+    }
+
     /** Tells the web app whether to show the Google button. */
     public record AuthConfig(String googleClientId) {
     }

@@ -79,7 +79,12 @@ public class AuthService {
      */
     @Transactional
     public AuthResponse loginWithGoogle(String credential) {
-        GoogleTokenVerifier.GoogleUser google = googleVerifier.verify(credential);
+        return loginWithGoogle(googleVerifier.verify(credential));
+    }
+
+    /** Same as above, for a Google user whose token was already checked. */
+    @Transactional
+    public AuthResponse loginWithGoogle(GoogleTokenVerifier.GoogleUser google) {
         String email = normalize(google.email());
         User user = users.findByGoogleSub(google.sub()).orElse(null);
         if (user == null) {
