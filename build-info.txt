@@ -1,0 +1,6 @@
+commit: cbf89cff117d878ce02a712598ce440615e00ca5
+built: 2026-12-28T13:20:54Z
+package: name='com.contribox.app' versionCode='1' versionName='1.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+application-label:'ContriBox'
+V2 Signer: certificate SHA-256 digest: a5a44bde150040a795c088a1a6aaaf109ac1af5aafe113a20896dffe76fa7722
+assetlinks HTTP 200

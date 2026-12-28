@@ -1,0 +1,10 @@
+tap 'No thanks' at: 
+tap 'Allow' at: 
+    topResumedActivity=ActivityRecord{139efe7 u0 com.android.chrome/org.chromium.chrome.browser.customtabs.TranslucentCustomTabActivity t10}
+    topResumedActivity=ActivityRecord{139efe7 u0 com.android.chrome/org.chromium.chrome.browser.customtabs.TranslucentCustomTabActivity t10}
+    topResumedActivity=ActivityRecord{139efe7 u0 com.android.chrome/org.chromium.chrome.browser.customtabs.TranslucentCustomTabActivity t10}
+    topResumedActivity=ActivityRecord{139efe7 u0 com.android.chrome/org.chromium.chrome.browser.customtabs.TranslucentCustomTabActivity t10}
+    topResumedActivity=ActivityRecord{139efe7 u0 com.android.chrome/org.chromium.chrome.browser.customtabs.TranslucentCustomTabActivity t10}
+    topResumedActivity=ActivityRecord{139efe7 u0 com.android.chrome/org.chromium.chrome.browser.customtabs.TranslucentCustomTabActivity t10}
+tap 'Continue with Google' at: 540 881
+    topResumedActivity=ActivityRecord{139efe7 u0 com.android.chrome/org.chromium.chrome.browser.customtabs.TranslucentCustomTabActivity t10}

@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.contribox.app",
+    "sha256_cert_fingerprints": ["A5:A4:4B:DE:15:00:40:A7:95:C0:88:A1:A6:AA:AF:10:9A:C1:AF:5A:AF:E1:13:A2:08:96:DF:FE:76:FA:77:22"]
+  }
+}]
