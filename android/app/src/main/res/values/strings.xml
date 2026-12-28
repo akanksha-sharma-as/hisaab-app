@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ContriBox</string>
+    <string name="launch_url">https://contribox.onrender.com/</string>
+    <string name="provider_authority">com.contribox.app.fileprovider</string>
+    <!-- Must match https://contribox.onrender.com/.well-known/assetlinks.json,
+         which lists this app's signing key. Until that file is live, Chrome shows
+         a small address bar at the top of the app. -->
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://contribox.onrender.com\"}}]</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ContriBox's lavender look (matches the site's light and dark colours). -->
+    <color name="status_bar">#FBFAFF</color>
+    <color name="status_bar_dark">#17151F</color>
+    <color name="nav_bar">#FBFAFF</color>
+    <color name="nav_bar_dark">#17151F</color>
+    <color name="splash_bg">#FBFAFF</color>
+    <color name="icon_bg">#6D5FD6</color>
+</resources>

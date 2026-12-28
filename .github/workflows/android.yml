@@ -1,0 +1,84 @@
+name: Android app
+
+on:
+  push:
+    branches: [android-app]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build APK (to install) and AAB (for Play)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease bundleRelease
+
+      - name: Collect files
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk out/ContriBox-test.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab out/ContriBox-test.aab
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          {
+            echo "commit: $GITHUB_SHA"
+            echo "built: $(date -u +%FT%TZ)"
+            "$BT/aapt2" dump badging out/ContriBox-test.apk | grep -E "^package|sdkVersion|application-label:"
+            "$BT/apksigner" verify --print-certs out/ContriBox-test.apk | grep -i sha-256
+          } > out/build-info.txt
+          cat out/build-info.txt
+
+      - name: Check the site's assetlinks.json (needed for full screen)
+        run: |
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o out/assetlinks-live.json -w "%{http_code}" https://contribox.onrender.com/.well-known/assetlinks.json)
+            echo "try $i: HTTP $code"; [ "$code" = 200 ] && break; sleep 30
+          done
+          echo "assetlinks HTTP $code" >> out/build-info.txt; cat out/assetlinks-live.json || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: contribox-android
+          path: out/
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Try the app on an Android emulator
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          profile: pixel_6
+          script: bash android/ci/smoke.sh out/ContriBox-test.apk out/emulator
+
+      - name: Save files on the android-builds branch
+        if: always()
+        run: |
+          [ -f out/ContriBox-test.apk ] || exit 0
+          cd out
+          git init -q -b android-builds
+          git config user.name "contribox-ci"
+          git config user.email "contribox-ci@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Android test build from ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" android-builds

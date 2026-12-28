@@ -1,0 +1,57 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Release builds are signed with the Play upload key when CI has it
+// (CONTRIBOX_KEYSTORE_B64 etc. as GitHub secrets). Without it they use the
+// test key in ../test-signing, which is for test installs only.
+def uploadKey = System.getenv("CONTRIBOX_KEYSTORE_PATH")
+
+android {
+    namespace = 'com.contribox.app'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'com.contribox.app'
+        minSdk = 23
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1.0'
+    }
+
+    signingConfigs {
+        test {
+            storeFile = file('../test-signing/contribox-test.jks')
+            storePassword = 'contribox-test-only'
+            keyAlias = 'contribox-test'
+            keyPassword = 'contribox-test-only'
+        }
+        if (uploadKey) {
+            upload {
+                storeFile = file(uploadKey)
+                storePassword = System.getenv("CONTRIBOX_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("CONTRIBOX_KEY_ALIAS")
+                keyPassword = System.getenv("CONTRIBOX_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = false
+            signingConfig = uploadKey ? signingConfigs.upload : signingConfigs.test
+        }
+        debug {
+            signingConfig = signingConfigs.test
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}
