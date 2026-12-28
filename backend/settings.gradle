@@ -1,1 +1,10 @@
+pluginManagement {
+    repositories {
+        // Google's copy of Maven Central first: Render's builders get "429 Too Many Requests"
+        // from Maven Central, which the Gradle plugin portal also sends downloads to.
+        maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        gradlePluginPortal()
+    }
+}
+
 rootProject.name = 'hisaab-backend'
