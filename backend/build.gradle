@@ -14,6 +14,9 @@ java {
 }
 
 repositories {
+    // Google's copy of Maven Central first: Render's builders get "429 Too Many Requests"
+    // from Maven Central itself. Maven Central stays as the fallback.
+    maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
     mavenCentral()
 }
 
